@@ -13,8 +13,13 @@ import 'add_category_dialog.dart';
 
 class AddActualTransactionDialog extends ConsumerStatefulWidget {
   final ActualTransaction? existing;
+  final String? initialTemplateId;
 
-  const AddActualTransactionDialog({super.key, this.existing});
+  const AddActualTransactionDialog({
+    super.key,
+    this.existing,
+    this.initialTemplateId,
+  });
 
   @override
   ConsumerState<AddActualTransactionDialog> createState() =>
@@ -68,6 +73,20 @@ class _AddActualTransactionDialogState
     } else {
       _type = TransactionType.expense;
       _date = DateTime.now();
+    }
+
+    final initialId = widget.initialTemplateId;
+    if (!isEditing && initialId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final templates = ref.read(actualTemplatesProvider).valueOrNull ?? [];
+        for (final t in templates) {
+          if (t.id == initialId) {
+            _applyTemplate(t);
+            return;
+          }
+        }
+      });
     }
   }
 

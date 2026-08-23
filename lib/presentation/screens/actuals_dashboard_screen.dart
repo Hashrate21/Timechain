@@ -763,8 +763,8 @@ class _SnapshotLine extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: muted,
             ),
           ),
@@ -776,18 +776,18 @@ class _SnapshotLine extends StatelessWidget {
                   name,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                     color: nameColor,
                   ),
                 ),
               ),
-              Text('$count', style: TextStyle(fontSize: 13, color: muted)),
+              Text('$count', style: TextStyle(fontSize: 14, color: muted)),
               const SizedBox(width: 12),
               Text(
                 total,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: colors.dangerColor,
                 ),
@@ -910,7 +910,7 @@ class _InsightLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final base = TextStyle(
-      fontSize: 13,
+      fontSize: 14,
       height: 1.35,
       color: colors.textSecondary,
     );
@@ -973,7 +973,7 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             title,
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            style: TextStyle(fontSize: 15, color: colors.textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
@@ -989,7 +989,7 @@ class _SummaryCard extends StatelessWidget {
           Text(
             subtitle ?? ' ',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: subtitle == null
                   ? Colors.transparent
                   : colors.textSecondary,

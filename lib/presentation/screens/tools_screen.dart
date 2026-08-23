@@ -46,7 +46,7 @@ class _ToolsScreenState extends State<ToolsScreen>
               indicatorColor: colors.primary,
               dividerColor: colors.border,
               labelStyle: const TextStyle(
-                fontSize: 14,
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
               tabs: const [

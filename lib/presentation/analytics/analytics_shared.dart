@@ -268,7 +268,7 @@ class AnalyticsTabBar extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: selected ? Colors.white : colors.textSecondary,
             ),
@@ -1128,7 +1128,7 @@ class FvThisMonthPanel extends StatelessWidget {
         Text(
           'This month',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
             color: colors.textSecondary,
           ),
@@ -1137,7 +1137,7 @@ class FvThisMonthPanel extends StatelessWidget {
         if (total <= 0)
           Text(
             'No projected expenses this month',
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
           )
         else ...[
           ClipRRect(
@@ -1165,7 +1165,7 @@ class FvThisMonthPanel extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             'Fixed ${(fFrac * 100).round()}% · Variable ${(vFrac * 100).round()}%',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           Text(
@@ -1215,7 +1215,7 @@ class FvHistoryChart extends StatelessWidget {
         Text(
           'Last 6 months',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
             color: colors.textSecondary,
           ),

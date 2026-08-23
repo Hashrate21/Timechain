@@ -13,8 +13,6 @@ import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
 import '../widgets/add_account_dialog.dart';
 
-enum _BalanceChartRange { d30, d90, ytd, all }
-
 class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
 
@@ -23,7 +21,6 @@ class AccountsScreen extends ConsumerStatefulWidget {
 }
 
 class _AccountsScreenState extends ConsumerState<AccountsScreen> {
-  _BalanceChartRange _chartRange = _BalanceChartRange.d90;
   bool _externalsExpanded = true;
 
   @override
@@ -34,6 +31,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final txAsync = ref.watch(actualTransactionsProvider);
     final settings =
         ref.watch(settingsProvider).valueOrNull ?? const AppSettings();
+    final chartRange = ref.watch(accountsChartRangeProvider);
+    final bounds = _rangeBounds(chartRange);
     String money(double v) => formatMoneyFromSettings(v, settings);
 
     return Column(
@@ -85,8 +84,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 data: (balances) {
                   return txAsync.when(
                     data: (transactions) {
-                      final bounds = _rangeBounds(_chartRange);
-
                       return ListView(
                         padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
                         children: [
@@ -96,8 +93,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                                 Text(
                                   'Balance history',
                                   style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
                                     color: colors.textSecondary,
                                   ),
                                 ),
@@ -105,37 +102,53 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                                 _RangeChip(
                                   label: '30d',
                                   selected:
-                                      _chartRange == _BalanceChartRange.d30,
-                                  onTap: () => setState(
-                                    () => _chartRange = _BalanceChartRange.d30,
-                                  ),
+                                      chartRange == AccountsChartRange.d30,
+                                  onTap: () =>
+                                      ref
+                                          .read(
+                                            accountsChartRangeProvider.notifier,
+                                          )
+                                          .state = AccountsChartRange
+                                          .d30,
                                 ),
                                 const SizedBox(width: 6),
                                 _RangeChip(
                                   label: '90d',
                                   selected:
-                                      _chartRange == _BalanceChartRange.d90,
-                                  onTap: () => setState(
-                                    () => _chartRange = _BalanceChartRange.d90,
-                                  ),
+                                      chartRange == AccountsChartRange.d90,
+                                  onTap: () =>
+                                      ref
+                                          .read(
+                                            accountsChartRangeProvider.notifier,
+                                          )
+                                          .state = AccountsChartRange
+                                          .d90,
                                 ),
                                 const SizedBox(width: 6),
                                 _RangeChip(
                                   label: 'YTD',
                                   selected:
-                                      _chartRange == _BalanceChartRange.ytd,
-                                  onTap: () => setState(
-                                    () => _chartRange = _BalanceChartRange.ytd,
-                                  ),
+                                      chartRange == AccountsChartRange.ytd,
+                                  onTap: () =>
+                                      ref
+                                          .read(
+                                            accountsChartRangeProvider.notifier,
+                                          )
+                                          .state = AccountsChartRange
+                                          .ytd,
                                 ),
                                 const SizedBox(width: 6),
                                 _RangeChip(
                                   label: 'All',
                                   selected:
-                                      _chartRange == _BalanceChartRange.all,
-                                  onTap: () => setState(
-                                    () => _chartRange = _BalanceChartRange.all,
-                                  ),
+                                      chartRange == AccountsChartRange.all,
+                                  onTap: () =>
+                                      ref
+                                          .read(
+                                            accountsChartRangeProvider.notifier,
+                                          )
+                                          .state = AccountsChartRange
+                                          .all,
                                 ),
                               ],
                             ),
@@ -143,7 +156,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                             Text(
                               'Each chart uses that account’s own scale',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
                                 color: colors.textSecondary,
                               ),
                             ),
@@ -160,6 +174,12 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                                   rangeStart: bounds.$1,
                                   rangeEnd: bounds.$2,
                                 ),
+                                rangeLabel: switch (chartRange) {
+                                  AccountsChartRange.d30 => '30d',
+                                  AccountsChartRange.d90 => '90d',
+                                  AccountsChartRange.ytd => 'YTD',
+                                  AccountsChartRange.all => 'All',
+                                },
                                 money: money,
                               ),
                               const SizedBox(height: 12),
@@ -188,7 +208,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                                 ),
                               ),
                             ),
-
                           // —— External accounts ——
                           _ExternalAccountsSection(
                             externals: externals,
@@ -333,17 +352,17 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     }
   }
 
-  (DateTime, DateTime) _rangeBounds(_BalanceChartRange r) {
+  (DateTime, DateTime) _rangeBounds(AccountsChartRange r) {
     final now = DateTime.now();
     final end = DateTime(now.year, now.month, now.day);
     switch (r) {
-      case _BalanceChartRange.d30:
+      case AccountsChartRange.d30:
         return (end.subtract(const Duration(days: 29)), end);
-      case _BalanceChartRange.d90:
+      case AccountsChartRange.d90:
         return (end.subtract(const Duration(days: 89)), end);
-      case _BalanceChartRange.ytd:
+      case AccountsChartRange.ytd:
         return (DateTime(now.year, 1, 1), end);
-      case _BalanceChartRange.all:
+      case AccountsChartRange.all:
         return (DateTime(2000, 1, 1), end);
     }
   }
@@ -360,9 +379,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final txs = transactions.where((t) => t.accountId == account.id).toList()
       ..sort((a, b) => a.date.compareTo(b.date));
 
+    // Balance at start of range (after all txns before start)
     double balance = account.startingBalance;
-    final points = <_BalPoint>[];
-
     for (final t in txs) {
       final d = DateTime(t.date.year, t.date.month, t.date.day);
       if (d.isBefore(start)) {
@@ -370,17 +388,26 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       }
     }
 
-    points.add(_BalPoint(day: start, balance: balance));
-
+    // Group in-range txns by calendar day
+    final byDay = <DateTime, List<ActualTransaction>>{};
     for (final t in txs) {
       final d = DateTime(t.date.year, t.date.month, t.date.day);
       if (d.isBefore(start) || d.isAfter(end)) continue;
-      balance = _apply(balance, t);
-      points.add(_BalPoint(day: d, balance: balance));
+      byDay.putIfAbsent(d, () => []).add(t);
     }
 
-    if (points.isNotEmpty && points.last.day.isBefore(end)) {
-      points.add(_BalPoint(day: end, balance: balance));
+    // One point per day: end-of-day balance (flat between events)
+    final points = <_BalPoint>[];
+    var day = start;
+    while (!day.isAfter(end)) {
+      final dayTxs = byDay[day];
+      if (dayTxs != null) {
+        for (final t in dayTxs) {
+          balance = _apply(balance, t);
+        }
+      }
+      points.add(_BalPoint(day: day, balance: balance));
+      day = day.add(const Duration(days: 1));
     }
 
     return _AccountSeries(
@@ -474,13 +501,13 @@ class _ExternalAccountsSection extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Transfers only · not in net worth',
-            style: TextStyle(fontSize: 12, color: colors.textSecondary),
+            style: TextStyle(fontSize: 13, color: colors.textSecondary),
           ),
           const SizedBox(height: 12),
           if (externals.isEmpty)
             Text(
               'No external accounts yet. Add one for transfers to brokerage, kids’ accounts, etc.',
-              style: TextStyle(fontSize: 13, color: colors.textSecondary),
+              style: TextStyle(fontSize: 15, color: colors.textSecondary),
             )
           else
             Wrap(
@@ -610,8 +637,8 @@ class _RangeChip extends StatelessWidget {
         width: 1,
       ),
       labelStyle: TextStyle(
-        fontSize: 11,
-        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        fontSize: 12,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w600,
       ),
     );
   }
@@ -621,12 +648,14 @@ class _AccountCard extends ConsumerWidget {
   final Account account;
   final double liveBalance;
   final _AccountSeries series;
+  final String rangeLabel;
   final String Function(double) money;
 
   const _AccountCard({
     required this.account,
     required this.liveBalance,
     required this.series,
+    required this.rangeLabel,
     required this.money,
   });
 
@@ -677,32 +706,51 @@ class _AccountCard extends ConsumerWidget {
                     Text(
                       isAsset ? 'Asset' : 'Liability',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: colors.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    money(liveBalance),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: liveBalance >= 0
-                          ? colors.successColor
-                          : colors.dangerColor,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Start ${money(account.startingBalance)}',
-                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
-                  ),
-                ],
+              Builder(
+                builder: (context) {
+                  final pts = series.points;
+                  final double? delta = pts.length >= 2
+                      ? pts.last.balance - pts.first.balance
+                      : null;
+                  final deltaColor = delta == null
+                      ? colors.textSecondary
+                      : (delta >= 0 ? colors.successColor : colors.dangerColor);
+                  final deltaText = delta == null
+                      ? '—'
+                      : '${delta >= 0 ? '+' : ''}${money(delta)}';
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        money(liveBalance),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: liveBalance >= 0
+                              ? colors.successColor
+                              : colors.dangerColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$rangeLabel  $deltaText',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: deltaColor,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
               PopupMenuButton<String>(
                 icon: Icon(
@@ -772,7 +820,7 @@ class _MiniBalanceChart extends StatelessWidget {
       return Center(
         child: Text(
           'No movement in this range',
-          style: TextStyle(fontSize: 12, color: colors.textSecondary),
+          style: TextStyle(fontSize: 13, color: colors.textSecondary),
         ),
       );
     }
@@ -807,14 +855,24 @@ class _MiniBalanceChart extends StatelessWidget {
         lineTouchData: LineTouchData(
           enabled: true,
           touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (touchedSpot) => colors.surfaceElevated,
+            tooltipBorder: BorderSide(
+              color: series.color, // same as tooltip text
+              width: 1,
+            ),
+            tooltipRoundedRadius: 8,
             getTooltipItems: (spots) {
               return spots.map((s) {
+                final ms = startMs + s.x * span;
+                final d = DateTime.fromMillisecondsSinceEpoch(ms.round());
+                final dateStr =
+                    '${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
                 return LineTooltipItem(
-                  money(s.y),
+                  '$dateStr\n${money(s.y)}',
                   TextStyle(
-                    color: series.color,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                    color: series.color, // match border
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
                   ),
                 );
               }).toList();
@@ -841,7 +899,7 @@ class _MiniBalanceChart extends StatelessWidget {
                     : value.toInt().toString();
                 return Text(
                   label,
-                  style: TextStyle(fontSize: 9, color: colors.textSecondary),
+                  style: TextStyle(fontSize: 10, color: colors.textSecondary),
                 );
               },
             ),
@@ -861,7 +919,7 @@ class _MiniBalanceChart extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     '${d.month}/${d.day}',
-                    style: TextStyle(fontSize: 9, color: colors.textSecondary),
+                    style: TextStyle(fontSize: 10, color: colors.textSecondary),
                   ),
                 );
               },

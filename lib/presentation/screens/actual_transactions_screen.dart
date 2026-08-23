@@ -213,13 +213,13 @@ class _ActualTransactionsScreenState
                   width: 90,
                   child: Text(
                     'Date',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
                 ),
                 Expanded(
                   child: Text(
                     'Description',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
                 ),
                 SizedBox(width: 6),
@@ -227,7 +227,7 @@ class _ActualTransactionsScreenState
                   width: 110,
                   child: Text(
                     'Account',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
                 ),
                 SizedBox(width: 12),
@@ -235,7 +235,7 @@ class _ActualTransactionsScreenState
                   width: 110,
                   child: Text(
                     'Category',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
                 ),
                 SizedBox(
@@ -243,7 +243,7 @@ class _ActualTransactionsScreenState
                   child: Text(
                     'Amount',
                     textAlign: TextAlign.right,
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                   ),
                 ),
                 SizedBox(width: 40),
@@ -629,7 +629,7 @@ class _TransactionRowCard extends ConsumerWidget {
                           row.accountLabel,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: accountSelected
                                 ? FontWeight.w700
                                 : FontWeight.w500,
@@ -647,7 +647,7 @@ class _TransactionRowCard extends ConsumerWidget {
                       'Transfer',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: colors.textSecondary,
                       ),
                     )
@@ -663,7 +663,7 @@ class _TransactionRowCard extends ConsumerWidget {
                           categoryName,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: selectedCategoryId == row.categoryId
                                 ? FontWeight.w700
                                 : FontWeight.w500,

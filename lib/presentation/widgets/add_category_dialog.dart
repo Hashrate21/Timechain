@@ -52,6 +52,7 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
     '#F97316',
     '#64748B',
     '#94A3B8',
+    '#FFFFFF',
   ];
 
   /// Stored as "#START|#END"

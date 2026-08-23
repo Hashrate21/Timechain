@@ -266,7 +266,7 @@ class _HelpScreenState extends State<HelpScreen> {
                           'Privacy',
                           'App structure',
                           'Timechainrecords@protonmail.com',
-                          'Version 0.2.2',
+                          'Version 0.2.3',
                         ]))
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
@@ -312,7 +312,7 @@ class _HelpScreenState extends State<HelpScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Version 0.2.1',
+                        'Version 0.2.3',
                         style: TextStyle(
                           fontSize: 13,
                           color: colors.textSecondary,

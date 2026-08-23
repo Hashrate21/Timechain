@@ -673,3 +673,9 @@ final actualsDashboardRangeProvider = Provider<DateTimeRange>((ref) {
       return DateTimeRange(start: start, end: end);
   }
 });
+
+enum AccountsChartRange { d30, d90, ytd, all }
+
+final accountsChartRangeProvider = StateProvider<AccountsChartRange>(
+  (ref) => AccountsChartRange.d90,
+);

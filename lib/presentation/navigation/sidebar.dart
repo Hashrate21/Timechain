@@ -89,7 +89,7 @@ class Sidebar extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
+                    letterSpacing: 0.25,
                   ),
                 ),
               ],
@@ -110,7 +110,7 @@ class Sidebar extends ConsumerWidget {
                 appMode.name.toUpperCase(),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: colors.primary,
                   letterSpacing: 0.8,
@@ -230,7 +230,7 @@ class _NavItem extends StatelessWidget {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 15,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected ? colors.primary : colors.textPrimary,
                   ),

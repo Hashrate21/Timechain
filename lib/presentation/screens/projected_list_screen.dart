@@ -130,7 +130,7 @@ class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
                   width: 1,
                 ),
                 labelStyle: TextStyle(
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: _showEnded ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
@@ -429,11 +429,11 @@ class _ProjectedCard extends ConsumerWidget {
                         child: Text(
                           categoryName,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight:
                                 selectedCategoryId == transaction.categoryId
                                 ? FontWeight.w700
-                                : FontWeight.w500,
+                                : FontWeight.w600,
                             color: colors.primary,
                           ),
                         ),
@@ -567,7 +567,7 @@ class _ListCostBadge extends StatelessWidget {
           child: Text(
             isFixed ? 'F' : 'V',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               color: fg,
             ),

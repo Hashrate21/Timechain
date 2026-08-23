@@ -372,7 +372,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
               Center(
                 child: Text(
-                  'Budget App  •  v0.2.2',
+                  'Budget App  •  v0.2.3',
                   style: TextStyle(fontSize: 13, color: colors.textSecondary),
                 ),
               ),
@@ -661,7 +661,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         title: Text(name),
                         subtitle: Text(
                           p.basename(path),
-                          style: const TextStyle(fontSize: 11),
+                          style: const TextStyle(fontSize: 12),
                         ),
                         trailing: selected
                             ? Icon(Icons.check, color: AppColors.primaryBlue)
@@ -964,7 +964,7 @@ class _SettingRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  style: TextStyle(fontSize: 13, color: colors.textSecondary),
                 ),
               ],
             ),

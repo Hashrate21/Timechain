@@ -78,6 +78,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     data: (templates) {
                       final settings =
                           settingsAsync.valueOrNull ?? const AppSettings();
+                      final showCostNature = settings.showCostNature;
                       final appMode = settings.appMode;
                       final useProjectionDefault =
                           appMode != AppMode.actuals &&
@@ -650,7 +651,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                     ? 'Budgets: Projection, unless amount set for category'
                                     : 'Budgets: Category set amounts only',
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   color: colors.textSecondary,
                                 ),
                               ),
@@ -687,7 +688,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                   'Plan vs reality side-by-side',
                               },
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 14,
                                 color: colors.textSecondary,
                               ),
                             ),
@@ -700,6 +701,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               isDark: isDark,
                               useProjectionDefault: useProjectionDefault,
                               usePaidFill: usePaidFill,
+                              showCostNature: showCostNature,
                               money: money,
                               money0: money0,
                               segments: segments,

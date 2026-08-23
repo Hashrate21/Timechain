@@ -160,14 +160,14 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                   );
                 }).toList();
 
-                double balance = settings.startingBalance;
+                double balance = double.parse(
+                  settings.startingBalance.toStringAsFixed(2),
+                );
                 double totalIncome = 0;
                 double totalExpense = 0;
-                final List<double> balancesForChart = [
-                  settings.startingBalance,
-                ];
                 final List<double> runningBalances = [];
 
+                // Row balances — unpaid, non-skipped only
                 for (final occ in effective) {
                   final skipped = skippedIds.contains(occ.id);
                   if (!occ.isPaid && !skipped) {
@@ -178,12 +178,138 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                       balance -= occ.amount;
                       totalExpense += occ.amount;
                     }
+                    balance = double.parse(balance.toStringAsFixed(2));
                   }
                   runningBalances.add(balance);
-                  balancesForChart.add(balance);
                 }
+
                 final safeToSpend = balance - settings.safetyBuffer;
                 final netUnpaid = totalIncome - totalExpense;
+
+                // —— Chart: today-centered, model B ——
+                final now = DateTime.now();
+                final today = DateTime(now.year, now.month, now.day);
+                final chartStart = DateTime(
+                  range.start.year,
+                  range.start.month,
+                  range.start.day,
+                );
+                final chartEnd = DateTime(
+                  range.end.year,
+                  range.end.month,
+                  range.end.day,
+                );
+
+                final bankStart = double.parse(
+                  settings.startingBalance.toStringAsFixed(2),
+                );
+
+                final service = ref.read(projectionServiceProvider);
+                final templates =
+                    ref.read(projectedTransactionsProvider).valueOrNull ??
+                    <ProjectedTransaction>[];
+
+                final expanded = service.expand(
+                  templates: templates,
+                  start: DateTime(now.year - 2, now.month, now.day),
+                  end: DateTime(now.year + 1, now.month, now.day),
+                );
+
+                final paidByDay = <DateTime, List<ProjectionOccurrence>>{};
+                final unpaidOverdueExp = <ProjectionOccurrence>[];
+                final unpaidOverdueInc = <ProjectionOccurrence>[];
+                final unpaidFromToday =
+                    <DateTime, List<ProjectionOccurrence>>{};
+
+                for (final o in expanded) {
+                  if (skippedIds.contains(o.id)) continue;
+                  final d = DateTime(o.date.year, o.date.month, o.date.day);
+                  final isPaid = paidIds.contains(o.id);
+
+                  if (isPaid) {
+                    if (d.isBefore(today)) {
+                      paidByDay.putIfAbsent(d, () => []).add(o);
+                    }
+                    continue;
+                  }
+
+                  if (d.isBefore(today)) {
+                    if (o.type == TransactionType.expense) {
+                      unpaidOverdueExp.add(o);
+                    } else if (o.type == TransactionType.income) {
+                      unpaidOverdueInc.add(o);
+                    }
+                  } else {
+                    unpaidFromToday.putIfAbsent(d, () => []).add(o);
+                  }
+                }
+
+                // Model B: economic today
+                var todayAnchor = bankStart;
+                for (final o in unpaidOverdueExp) {
+                  todayAnchor -= o.amount;
+                }
+                for (final o in unpaidOverdueInc) {
+                  todayAnchor += o.amount;
+                }
+                todayAnchor = double.parse(todayAnchor.toStringAsFixed(2));
+
+                // Past: reverse paid from bank balance
+                final pastBal = <DateTime, double>{};
+                var cursor = bankStart;
+                var d = today.subtract(const Duration(days: 1));
+                while (!d.isBefore(chartStart)) {
+                  final list = paidByDay[d];
+                  if (list != null) {
+                    for (final o in list.reversed) {
+                      if (o.type == TransactionType.income) {
+                        cursor -= o.amount;
+                      } else {
+                        cursor += o.amount;
+                      }
+                    }
+                    cursor = double.parse(cursor.toStringAsFixed(2));
+                  }
+                  pastBal[d] = cursor;
+                  d = d.subtract(const Duration(days: 1));
+                }
+
+                // Future from todayAnchor
+                final futureBal = <DateTime, double>{};
+                var fBal = todayAnchor;
+                d = today;
+                while (!d.isAfter(chartEnd)) {
+                  final list = unpaidFromToday[d];
+                  if (list != null) {
+                    for (final o in list) {
+                      if (o.type == TransactionType.income) {
+                        fBal += o.amount;
+                      } else {
+                        fBal -= o.amount;
+                      }
+                    }
+                    fBal = double.parse(fBal.toStringAsFixed(2));
+                  }
+                  if (!d.isBefore(chartStart)) {
+                    futureBal[d] = fBal;
+                  }
+                  d = d.add(const Duration(days: 1));
+                }
+
+                final chartDays = <DateTime>[];
+                final balancesForChart = <double>[];
+                d = chartStart;
+                while (!d.isAfter(chartEnd)) {
+                  chartDays.add(d);
+                  if (d.isBefore(today)) {
+                    balancesForChart.add(pastBal[d] ?? bankStart);
+                  } else if (d == today) {
+                    balancesForChart.add(todayAnchor);
+                  } else {
+                    balancesForChart.add(futureBal[d] ?? todayAnchor);
+                  }
+                  d = d.add(const Duration(days: 1));
+                }
 
                 final paidFilter = settings.projectionPaidFilter;
 
@@ -200,7 +326,6 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                 ];
                 return Column(
                   children: [
-                    // Summary cards
                     Padding(
                       padding: const EdgeInsets.fromLTRB(32, 8, 32, 12),
                       child: Row(
@@ -250,7 +375,6 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                         ],
                       ),
                     ),
-                    // From / To chips
                     Padding(
                       padding: const EdgeInsets.fromLTRB(32, 0, 32, 10),
                       child: Row(
@@ -467,7 +591,6 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                         ],
                       ),
                     ),
-                    // Header
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 32),
                       child: Container(
@@ -489,7 +612,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                 'Date',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),
@@ -498,7 +621,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                 'Description',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),
@@ -508,7 +631,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                 'Category',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),
@@ -519,7 +642,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),
@@ -531,7 +654,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                 textAlign: TextAlign.right,
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),
@@ -543,7 +666,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: 14,
                                 ),
                               ),
                             ),
@@ -551,9 +674,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 8),
-
                     Expanded(
                       child: effective.isEmpty
                           ? Center(
@@ -642,7 +763,6 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                               },
                             ),
                     ),
-
                     if (balancesForChart.length > 1)
                       Container(
                         height: 90,
@@ -665,7 +785,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                             Text(
                               'Running Balance',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: isDark
                                     ? AppColors.textSecondaryDark
@@ -676,6 +796,37 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                             Expanded(
                               child: LineChart(
                                 LineChartData(
+                                  lineTouchData: LineTouchData(
+                                    enabled: true,
+                                    touchTooltipData: LineTouchTooltipData(
+                                      getTooltipColor: (touchedSpot) =>
+                                          colors.surfaceElevated,
+                                      tooltipBorder: BorderSide(
+                                        color: colors.primary,
+                                        width: 1,
+                                      ),
+                                      tooltipRoundedRadius: 8,
+                                      getTooltipItems: (touchedSpots) {
+                                        return touchedSpots.map((spot) {
+                                          final i = spot.x.round().clamp(
+                                            0,
+                                            chartDays.length - 1,
+                                          );
+                                          final day = chartDays[i];
+                                          final dateStr =
+                                              '${day.month.toString().padLeft(2, '0')}/${day.day.toString().padLeft(2, '0')}';
+                                          return LineTooltipItem(
+                                            '$dateStr\n${money(spot.y)}',
+                                            TextStyle(
+                                              color: colors.primary,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13,
+                                            ),
+                                          );
+                                        }).toList();
+                                      },
+                                    ),
+                                  ),
                                   gridData: FlGridData(
                                     show: true,
                                     drawVerticalLine: false,
@@ -707,7 +858,7 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                             balancesForChart[i],
                                           ),
                                       ],
-                                      isCurved: true,
+                                      isCurved: false,
                                       color: colors.primary,
                                       barWidth: 2.5,
                                       isStrokeCapRound: true,
@@ -825,6 +976,7 @@ class _RangeChip extends StatelessWidget {
 
     return Tooltip(
       message: tooltip,
+      waitDuration: const Duration(milliseconds: 500),
       child: Opacity(
         opacity: enabled ? 1 : 0.5,
         child: GestureDetector(onTap: enabled ? onTap : null, child: child),
@@ -870,7 +1022,8 @@ class _SummaryCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                     color: isDark
                         ? AppColors.textSecondaryDark
                         : AppColors.textSecondaryLight,
@@ -970,12 +1123,8 @@ class _OccurrenceRow extends StatelessWidget {
     final isStrongOverdue = daysOverdue >= 7;
 
     final overdueColor = isStrongOverdue
-        ? (isDark
-              ? const Color(0xFFF97316) // way overdue dark mode
-              : const Color(0xFFEA580C)) // way overdue light mode
-        : (isDark
-              ? const Color(0xFFFBBF24) // dark mode recent
-              : const Color(0xFFBD9204)); // light mode recent
+        ? (isDark ? const Color(0xFFF97316) : const Color(0xFFEA580C))
+        : (isDark ? const Color(0xFFFBBF24) : const Color(0xFFBD9204));
 
     final dateStr =
         '${occurrence.date.year}-${occurrence.date.month.toString().padLeft(2, '0')}-${occurrence.date.day.toString().padLeft(2, '0')}';
@@ -1044,7 +1193,7 @@ class _OccurrenceRow extends StatelessWidget {
                       child: Text(
                         'Skipped',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: colors.cyan,
                         ),
@@ -1060,21 +1209,21 @@ class _OccurrenceRow extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: overdueColor.withValues(
                           alpha: isDark ? 0.22 : 0.16,
-                        ), // soft wash
+                        ),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color: overdueColor.withValues(
                             alpha: isDark ? 0.7 : 0.9,
-                          ), // optional edge
+                          ),
                           width: 1,
                         ),
                       ),
                       child: Text(
                         'Overdue',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: overdueColor, // solid label
+                          color: overdueColor,
                         ),
                       ),
                     ),

@@ -137,7 +137,7 @@ class _ActivityTabState extends State<ActivityTab> {
                 children: [
                   const Text(
                     'Actual Spending by Category',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(width: 16),
                   ViewToggle(
@@ -148,7 +148,7 @@ class _ActivityTabState extends State<ActivityTab> {
                   const Spacer(),
                   Text(
                     widget.monthLabel,
-                    style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                    style: TextStyle(fontSize: 14, color: colors.textSecondary),
                   ),
                 ],
               ),
@@ -157,7 +157,7 @@ class _ActivityTabState extends State<ActivityTab> {
                 widget.spendTotal > 0
                     ? 'Total · ${widget.money(widget.spendTotal)}'
                     : 'No expenses recorded this month',
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
               const SizedBox(height: 20),
               if (widget.spendSegments.isEmpty)
@@ -165,7 +165,7 @@ class _ActivityTabState extends State<ActivityTab> {
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(
                     'No expenses this month',
-                    style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                    style: TextStyle(fontSize: 14, color: colors.textSecondary),
                   ),
                 )
               else ...[
@@ -427,7 +427,7 @@ class _SpendingDetailCard extends StatelessWidget {
                 Text(
                   money(catTotal),
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -439,7 +439,7 @@ class _SpendingDetailCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(
                   'No spending in this category',
-                  style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                  style: TextStyle(fontSize: 14, color: colors.textSecondary),
                 ),
               )
             else
@@ -472,19 +472,19 @@ class _SpendingDetailCard extends StatelessWidget {
             children: [
               const Text(
                 'Spending detail',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
               Text(
                 monthLabel,
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             'Category breakdown',
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 12),
           if (detailCategoryOptions.isEmpty)
@@ -492,7 +492,7 @@ class _SpendingDetailCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
                 'No expenses this month',
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
             )
           else
@@ -553,19 +553,19 @@ class _NetTransfersCard extends StatelessWidget {
             children: [
               const Text(
                 'Net transfers',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
               Text(
                 monthLabel,
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             'Money moved between accounts (not income or spending)',
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 20),
           if (netRows.isEmpty)
@@ -573,7 +573,7 @@ class _NetTransfersCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
                 'No transfers this month',
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
             )
           else
@@ -611,14 +611,14 @@ class _CategoryTrendsCard extends StatelessWidget {
         children: [
           const Text(
             'Category Trends',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           Text(
             appMode == AppMode.projection
                 ? 'Top categories by budget (6 months)'
                 : 'Actual spending by category (6 months)',
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 20),
           if (topTrends.isEmpty)
@@ -669,7 +669,7 @@ class _CategoryTrendsCard extends StatelessWidget {
                           Text(
                             t.name,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               decoration: hiddenTrendIds.contains(t.id)
                                   ? TextDecoration.lineThrough
                                   : null,

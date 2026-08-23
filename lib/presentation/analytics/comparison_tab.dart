@@ -32,16 +32,16 @@ class ComparisonTab extends StatelessWidget {
             children: [
               const Text(
                 'Projected vs Actual vs Targeted',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
               Text(
                 'Target = Set amount, else projection (if defaults on)',
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
               const SizedBox(height: 6),
               Text(
                 'Selected month by category',
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
               const SizedBox(height: 16),
               const Row(
@@ -51,7 +51,7 @@ class ComparisonTab extends StatelessWidget {
                     child: Text(
                       'Category',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -62,7 +62,7 @@ class ComparisonTab extends StatelessWidget {
                       'Projected',
                       textAlign: TextAlign.right,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -73,7 +73,7 @@ class ComparisonTab extends StatelessWidget {
                       'Actual',
                       textAlign: TextAlign.right,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -84,7 +84,7 @@ class ComparisonTab extends StatelessWidget {
                       'Target',
                       textAlign: TextAlign.right,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -123,7 +123,7 @@ class ComparisonTab extends StatelessWidget {
                                   r.name,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -136,7 +136,7 @@ class ComparisonTab extends StatelessWidget {
                           child: Text(
                             r.projected > 0 ? money0(r.projected) : '—',
                             textAlign: TextAlign.right,
-                            style: const TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 14),
                           ),
                         ),
                         SizedBox(
@@ -145,7 +145,7 @@ class ComparisonTab extends StatelessWidget {
                             money0(r.actual),
                             textAlign: TextAlign.right,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: overBudget || overPlan
                                   ? AppColors.danger
@@ -158,7 +158,7 @@ class ComparisonTab extends StatelessWidget {
                           child: Text(
                             r.budget > 0 ? money0(r.budget) : '—',
                             textAlign: TextAlign.right,
-                            style: const TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 14),
                           ),
                         ),
                       ],
@@ -176,12 +176,12 @@ class ComparisonTab extends StatelessWidget {
             children: [
               const Text(
                 'Projected vs Actual',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
               Text(
                 'Expense totals by month (last 6 months)',
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
               const SizedBox(height: 20),
               SizedBox(

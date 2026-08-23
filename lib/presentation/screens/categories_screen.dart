@@ -160,16 +160,25 @@ class CategoriesScreen extends ConsumerWidget {
                             if (aEmpty != bEmpty) return aEmpty ? 1 : -1;
 
                             if (ea.hasTarget && eb.hasTarget) {
-                              return (fb / eb.amount).compareTo(fa / ea.amount);
+                              final ra = ea.amount <= 0 ? 0.0 : fa / ea.amount;
+                              final rb = eb.amount <= 0 ? 0.0 : fb / eb.amount;
+                              final byRatio = rb.compareTo(
+                                ra,
+                              ); // higher progress first
+                              if (byRatio != 0) return byRatio;
+                              return eb.amount.compareTo(
+                                ea.amount,
+                              ); // same % → bigger budget first
                             }
 
                             if (ea.hasTarget != eb.hasTarget) {
                               return ea.hasTarget ? -1 : 1;
                             }
 
-                            return fb.compareTo(fa);
+                            return fb.compareTo(
+                              fa,
+                            ); // no targets → higher spend first
                           });
-
                           return ListView(
                             padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
                             children: [
@@ -185,7 +194,7 @@ class CategoriesScreen extends ConsumerWidget {
                                           ? 'Expenses are items marked Paid this month'
                                           : 'Expenses are actual spending this month',
                                       style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         color: colors.textSecondary,
                                       ),
                                     ),
@@ -273,7 +282,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
     );
   }
 }

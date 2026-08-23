@@ -10,6 +10,7 @@ class AppColors {
   final Color primary;
   final Color cyan;
   final Color purple;
+  final Color yellow;
   final Color successColor;
   final Color dangerColor;
   final Color warningColor;
@@ -24,6 +25,7 @@ class AppColors {
     required this.primary,
     required this.cyan,
     required this.purple,
+    required this.yellow,
     required this.successColor,
     required this.dangerColor,
     required this.warningColor,
@@ -105,7 +107,8 @@ class AppColors {
     border: Color(0xFF2A2E3A),
     primary: Color(0xFF3B82F6),
     cyan: Color(0xFF06B6D4),
-    purple: Color(0xFF8B5CF6),
+    purple: Color.fromARGB(255, 57, 62, 78),
+    yellow: Color(0xFFEDB926),
     successColor: Color(0xFF10B981),
     dangerColor: Color(0xFFEF4444),
     warningColor: Color(0xFFF59E0B),
@@ -114,13 +117,14 @@ class AppColors {
   );
 
   static const _defaultLight = AppColors(
-    background: Color(0xFFD5D9DF),
-    surface: Color(0xFFDFE3E7),
-    surfaceElevated: Color(0xFFF8F9FA),
+    background: Color.fromARGB(255, 200, 206, 216),
+    surface: Color.fromARGB(255, 210, 215, 219),
+    surfaceElevated: Color.fromARGB(255, 241, 242, 243),
     border: Color(0xFFD0D5DD),
     primary: Color(0xFF3B82F6),
     cyan: Color(0xFF06B6D4),
     purple: Color(0xFF8B5CF6),
+    yellow: Color.fromARGB(255, 164, 33, 216),
     successColor: Color(0xFF10B981),
     dangerColor: Color(0xFFEF4444),
     warningColor: Color(0xFFF59E0B),
@@ -133,10 +137,11 @@ class AppColors {
     background: Color(0xFF0B0B12),
     surface: Color(0xFF151521),
     surfaceElevated: Color(0xFF1E1E2E),
-    border: Color(0xFF24e6ec),
-    primary: Color(0xFFc91bc9),
-    cyan: Color(0xFF24e6ec),
+    border: Color.fromARGB(255, 30, 201, 207),
+    primary: Color.fromARGB(255, 182, 24, 182),
+    cyan: Color.fromARGB(255, 34, 218, 224),
     purple: Color(0xFFBF5AF2),
+    yellow: Color(0xFFEDB926),
     successColor: Color(0xFF39FF14),
     dangerColor: Color(0xFFFF2E63),
     warningColor: Color(0xFFf1cb0a),
@@ -145,13 +150,14 @@ class AppColors {
   );
 
   static const _neonLight = AppColors(
-    background: Color(0xFFF0F4FF),
-    surface: Color(0xFFE8EEFF),
+    background: Color.fromARGB(255, 236, 241, 255),
+    surface: Color.fromARGB(255, 231, 238, 255),
     surfaceElevated: Color(0xFFffffff),
-    border: Color(0xFFea44f0),
+    border: Color.fromARGB(255, 207, 54, 212),
     primary: Color(0xFF00B8D9),
     cyan: Color(0xFFE91E8C),
     purple: Color(0xFF9C27B0),
+    yellow: Color.fromARGB(255, 126, 14, 231),
     successColor: Color(0xFF00C853),
     dangerColor: Color(0xFFD50000),
     warningColor: Color(0xFFFFAB00),
@@ -164,14 +170,15 @@ class AppColors {
     background: Color(0xFF0f0f0f),
     surface: Color(0xFF0a0a0a),
     surfaceElevated: Color(0xFF000000),
-    border: Color(0xFFff9100),
-    primary: Color(0xFFd67f15), // classic BTC orange
-    cyan: Color(0xFFFFB84D), // lighter orange highlight
+    border: Color.fromARGB(255, 211, 120, 0),
+    primary: Color.fromARGB(255, 199, 116, 16), // classic BTC orange
+    cyan: Color(0xFFFACC15), // lighter orange highlight
     purple: Color(0xFFE87B0E), // deeper orange accent
+    yellow: Color.fromARGB(255, 38, 91, 237),
     successColor: Color(0xFF22C55E),
     dangerColor: Color(0xFFEF4444),
-    warningColor: Color(0xFFF59E0B),
-    textPrimary: Color(0xFFFFF7ED),
+    warningColor: Color.fromARGB(255, 53, 72, 245),
+    textPrimary: Color.fromARGB(255, 230, 224, 216),
     textSecondary: Color(0xFFA8A29E),
   );
 
@@ -183,6 +190,7 @@ class AppColors {
     primary: Color(0xFFE8840C), // slightly deeper for contrast on light
     cyan: Color(0xFFF7931A),
     purple: Color(0xFFC2410C),
+    yellow: Color.fromARGB(255, 0, 0, 0),
     successColor: Color(0xFF16A34A),
     dangerColor: Color(0xFFDC2626),
     warningColor: Color(0xFFD97706),
@@ -195,9 +203,10 @@ class AppColors {
     surface: Color(0xFF161616),
     surfaceElevated: Color(0xFF1F1F1F),
     border: Color(0xFF2E2E2E),
-    primary: Color(0xFFa8a3a3), // light grey as accent on dark
+    primary: Color.fromARGB(255, 138, 134, 134), // light grey as accent on dark
     cyan: Color(0xFFA3A3A3), // mid grey secondary
     purple: Color(0xFF737373), // muted tertiary
+    yellow: Color.fromARGB(255, 224, 224, 224),
     successColor: Color(0xFF22C55E), // keep readable utilities
     dangerColor: Color(0xFFEF4444),
     warningColor: Color(0xFFF59E0B),
@@ -218,11 +227,12 @@ class AppColors {
     primary: Color(0xFF171717), // near-black accent on light
     cyan: Color(0xFF525252),
     purple: Color(0xFF737373),
+    yellow: Color.fromARGB(255, 0, 0, 0),
     successColor: Color(0xFF16A34A),
     dangerColor: Color(0xFFDC2626),
     warningColor: Color(0xFFD97706),
     textPrimary: Color(0xFF0A0A0A),
-    textSecondary: Color(0xFFb4b3b3),
+    textSecondary: Color.fromARGB(255, 85, 84, 84),
   );
 }
 

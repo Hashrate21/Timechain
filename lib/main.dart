@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/layout/breakpoints.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_colors.dart';
 import 'domain/entities/app_settings.dart';
@@ -22,6 +23,13 @@ import 'presentation/screens/projected_list_screen.dart';
 import 'presentation/screens/projection_screen.dart';
 import 'presentation/screens/settings_screen.dart';
 import 'presentation/screens/tools_screen.dart';
+import 'presentation/widgets/accounts_side_panel.dart';
+import 'presentation/widgets/projection_summary_side_panel.dart';
+import 'presentation/widgets/categories_side_panel.dart';
+import 'presentation/widgets/dashboard_projection_side_panel.dart';
+import 'presentation/widgets/dashboard_actuals_side_panel.dart';
+import 'presentation/widgets/transactions_side_panel.dart';
+import 'presentation/widgets/projected_series_side_panel.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +37,7 @@ void main() async {
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     await windowManager.ensureInitialized();
 
-    const size = Size(1200, 920);
+    const size = Size(1280, 920);
     const options = WindowOptions(
       size: size,
       minimumSize: Size(1100, 700),
@@ -114,45 +122,152 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             },
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 28, 32, 8),
-                  child: Row(
-                    children: [
-                      Text(
-                        _showHelp
-                            ? 'Guide'
-                            : _getTitle(appMode, _selectedIndex),
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.5,
-                        ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final windowWidth = MediaQuery.sizeOf(context).width;
+                final wide = windowWidth >= kWideSideBreakpoint;
+
+                final showProjectionSide =
+                    !_showHelp && _selectedIndex == 3 && wide;
+
+                final showAccountsSide =
+                    !_showHelp &&
+                    wide &&
+                    ((appMode == AppMode.actuals && _selectedIndex == 2) ||
+                        (appMode == AppMode.combined && _selectedIndex == 5));
+
+                final showCategoriesSide =
+                    !_showHelp && wide && _selectedIndex == 90;
+
+                // Dashboard (index 0): projection vs actuals panel
+                final onDashboard = !_showHelp && _selectedIndex == 0 && wide;
+                final showDashboardProjectionSide =
+                    onDashboard &&
+                    (appMode == AppMode.projection ||
+                        (appMode == AppMode.combined &&
+                            _showProjectionDashboard));
+                final showDashboardActualsSide =
+                    onDashboard &&
+                    (appMode == AppMode.actuals ||
+                        (appMode == AppMode.combined &&
+                            !_showProjectionDashboard));
+                final showTransactionsSide =
+                    !_showHelp &&
+                    wide &&
+                    ((appMode == AppMode.actuals && _selectedIndex == 1) ||
+                        (appMode == AppMode.combined && _selectedIndex == 4));
+                final showIncomesSide =
+                    !_showHelp &&
+                    wide &&
+                    (appMode == AppMode.projection ||
+                        appMode == AppMode.combined) &&
+                    _selectedIndex == 1;
+
+                final showExpensesSide =
+                    !_showHelp &&
+                    wide &&
+                    (appMode == AppMode.projection ||
+                        appMode == AppMode.combined) &&
+                    _selectedIndex == 2;
+
+                final showSide =
+                    showProjectionSide ||
+                    showAccountsSide ||
+                    showCategoriesSide ||
+                    showDashboardProjectionSide ||
+                    showDashboardActualsSide ||
+                    showTransactionsSide ||
+                    showIncomesSide ||
+                    showExpensesSide;
+
+                final sideWidth = showSide
+                    ? (constraints.maxWidth - kContentMaxWidth - 16).clamp(
+                        kSideRailMinWidth,
+                        kSideRailMaxWidth,
+                      )
+                    : 0.0;
+
+                final mainWidth = showSide
+                    ? (constraints.maxWidth - sideWidth - 16).clamp(
+                        0.0,
+                        kContentMaxWidth,
+                      )
+                    : constraints.maxWidth.clamp(0.0, kContentMaxWidth);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: mainWidth,
+                      height: constraints.maxHeight,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(32, 28, 32, 8),
+                            child: Row(
+                              children: [
+                                Text(
+                                  _showHelp
+                                      ? 'Guide'
+                                      : _getTitle(appMode, _selectedIndex),
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                                if (!_showHelp &&
+                                    appMode == AppMode.combined &&
+                                    _selectedIndex == 0) ...[
+                                  const SizedBox(width: 24),
+                                  _DashboardToggle(
+                                    showProjection: _showProjectionDashboard,
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _showProjectionDashboard = value;
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: _showHelp
+                                ? const HelpScreen()
+                                : _buildContent(appMode, _selectedIndex),
+                          ),
+                        ],
                       ),
-                      if (!_showHelp &&
-                          appMode == AppMode.combined &&
-                          _selectedIndex == 0) ...[
-                        const SizedBox(width: 24),
-                        _DashboardToggle(
-                          showProjection: _showProjectionDashboard,
-                          onChanged: (value) {
-                            setState(() {
-                              _showProjectionDashboard = value;
-                            });
-                          },
-                        ),
-                      ],
+                    ),
+                    if (showSide) ...[
+                      const SizedBox(width: 16),
+                      SizedBox(
+                        width: sideWidth,
+                        child: showProjectionSide
+                            ? const ProjectionSummarySidePanel()
+                            : showAccountsSide
+                            ? const AccountsSidePanel()
+                            : showCategoriesSide
+                            ? const CategoriesSidePanel()
+                            : showDashboardProjectionSide
+                            ? const DashboardProjectionSidePanel()
+                            : showDashboardActualsSide
+                            ? const DashboardActualsSidePanel()
+                            : showIncomesSide
+                            ? const ProjectedSeriesSidePanel(
+                                type: TransactionType.income,
+                              )
+                            : showExpensesSide
+                            ? const ProjectedSeriesSidePanel(
+                                type: TransactionType.expense,
+                              )
+                            : const TransactionsSidePanel(),
+                      ),
                     ],
-                  ),
-                ),
-                Expanded(
-                  child: _showHelp
-                      ? const HelpScreen()
-                      : _buildContent(appMode, _selectedIndex),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ],

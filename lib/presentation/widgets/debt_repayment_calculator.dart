@@ -663,7 +663,7 @@ class _Field extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 12, color: colors.textSecondary),
+          style: TextStyle(fontSize: 13, color: colors.textSecondary),
         ),
         const SizedBox(height: 6),
         child,
@@ -718,7 +718,7 @@ class _YearColumn extends StatelessWidget {
                         softWrap: false,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: colors.textSecondary,
                         ),
                       ),
@@ -729,7 +729,7 @@ class _YearColumn extends StatelessWidget {
                         softWrap: false,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: colors.textSecondary,
                         ),
                       ),
@@ -740,7 +740,7 @@ class _YearColumn extends StatelessWidget {
                         softWrap: false,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: colors.textSecondary,
                         ),
                       ),

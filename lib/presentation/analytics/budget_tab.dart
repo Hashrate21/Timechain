@@ -11,6 +11,7 @@ class BudgetTab extends StatefulWidget {
   final bool isDark;
   final bool useProjectionDefault;
   final bool usePaidFill;
+  final bool showCostNature;
 
   final String Function(double) money;
   final String Function(double) money0;
@@ -54,6 +55,7 @@ class BudgetTab extends StatefulWidget {
     required this.mixHistory,
     required this.trendMonthLabels,
     required this.topTrends,
+    required this.showCostNature,
   });
 
   @override
@@ -82,7 +84,7 @@ class _BudgetTabState extends State<BudgetTab> {
                 children: [
                   const Text(
                     'Budgets by Category',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(width: 16),
                   ViewToggle(
@@ -93,7 +95,7 @@ class _BudgetTabState extends State<BudgetTab> {
                   const Spacer(),
                   Text(
                     widget.monthLabel,
-                    style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                    style: TextStyle(fontSize: 14, color: colors.textSecondary),
                   ),
                 ],
               ),
@@ -106,7 +108,7 @@ class _BudgetTabState extends State<BudgetTab> {
                     : (widget.useProjectionDefault
                           ? 'No budgets yet — add projections or Set budgets'
                           : 'Set monthly budgets on categories to see targets'),
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
               const SizedBox(height: 20),
               if (widget.segments.isEmpty)
@@ -116,7 +118,7 @@ class _BudgetTabState extends State<BudgetTab> {
                     widget.useProjectionDefault
                         ? 'No budgets yet — add projections or Set amounts on Categories'
                         : 'Set monthly amounts on Categories to see budgets',
-                    style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                    style: TextStyle(fontSize: 14, color: colors.textSecondary),
                   ),
                 )
               else ...[
@@ -187,12 +189,12 @@ class _BudgetTabState extends State<BudgetTab> {
             children: [
               const Text(
                 'Budget Performance',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
               Text(
                 widget.usePaidFill ? 'Paid vs Budget' : 'Spent vs Budget',
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
               const SizedBox(height: 20),
               if (widget.budgetRows.isEmpty && widget.totalSpentFill == 0)
@@ -214,7 +216,7 @@ class _BudgetTabState extends State<BudgetTab> {
                             child: Text(
                               'Total',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -222,7 +224,7 @@ class _BudgetTabState extends State<BudgetTab> {
                           Text(
                             '${widget.money0(widget.totalSpentFill)} / ${widget.money0(widget.totalBudget)}',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color:
                                   widget.totalBudget > 0 &&
@@ -302,7 +304,7 @@ class _BudgetTabState extends State<BudgetTab> {
                               child: Text(
                                 r.name,
                                 style: const TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -310,7 +312,7 @@ class _BudgetTabState extends State<BudgetTab> {
                             Text(
                               '${widget.money0(r.spent)} / ${widget.money0(r.budget)}',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: over ? const Color(0xFFEF4444) : null,
                               ),
@@ -371,7 +373,7 @@ class _BudgetTabState extends State<BudgetTab> {
                         Text(
                           'No budget',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: colors.textSecondary,
                           ),
@@ -384,7 +386,7 @@ class _BudgetTabState extends State<BudgetTab> {
                             for (final e in widget.unbudgeted)
                               Text(
                                 '${e.key}  ${widget.money0(e.value)}',
-                                style: const TextStyle(fontSize: 12),
+                                style: const TextStyle(fontSize: 13),
                               ),
                           ],
                         ),
@@ -396,18 +398,18 @@ class _BudgetTabState extends State<BudgetTab> {
           ),
         ),
 
-        const SizedBox(height: 20),
-
-        // ── Projected expense mix ────────────────────────────────────
-        _ProjectedExpenseMixCard(
-          monthLabel: widget.monthLabel,
-          mixFixed: widget.mixFixed,
-          mixVariable: widget.mixVariable,
-          mixHistory: widget.mixHistory,
-          money: widget.money,
-          money0: widget.money0,
-          isDark: widget.isDark,
-        ),
+        if (widget.showCostNature) ...[
+          const SizedBox(height: 20),
+          _ProjectedExpenseMixCard(
+            monthLabel: widget.monthLabel,
+            mixFixed: widget.mixFixed,
+            mixVariable: widget.mixVariable,
+            mixHistory: widget.mixHistory,
+            money: widget.money,
+            money0: widget.money0,
+            isDark: widget.isDark,
+          ),
+        ],
 
         // ── Category trends (projection only) ────────────────────────
         if (widget.appMode == AppMode.projection) ...[
@@ -470,19 +472,19 @@ class _ProjectedExpenseMixCard extends StatelessWidget {
             children: [
               const Text(
                 'Projected expense mix',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
               Text(
                 monthLabel,
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             'Fixed vs variable · plan only (skipped excluded)',
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 20),
           LayoutBuilder(
@@ -559,14 +561,14 @@ class _CategoryTrendsCard extends StatelessWidget {
         children: [
           const Text(
             'Category Trends',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           Text(
             appMode == AppMode.projection
                 ? 'Top categories by budget (6 months)'
                 : 'Actual spending by category (6 months)',
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 20),
           if (topTrends.isEmpty)
@@ -589,7 +591,7 @@ class _CategoryTrendsCard extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               'Tap a category to show or hide its line',
-              style: TextStyle(fontSize: 11, color: colors.textSecondary),
+              style: TextStyle(fontSize: 12, color: colors.textSecondary),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -617,7 +619,7 @@ class _CategoryTrendsCard extends StatelessWidget {
                           Text(
                             t.name,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               decoration: hiddenTrendIds.contains(t.id)
                                   ? TextDecoration.lineThrough
                                   : null,

@@ -35,9 +35,7 @@ class ProjectionService {
     final List<ProjectionOccurrence> occurrences = [];
 
     for (final template in templates) {
-      occurrences.addAll(
-        _expandTemplate(template, start, end),
-      );
+      occurrences.addAll(_expandTemplate(template, start, end));
     }
 
     // Sort by date, then by type (income before expense on same day)
@@ -102,7 +100,7 @@ class ProjectionService {
 
     return result;
   }
-  
+
   DateTime _nextDate(DateTime current, ProjectedTransaction template) {
     switch (template.recurrence) {
       case RecurrenceType.weekly:
@@ -112,33 +110,70 @@ class ProjectionService {
         return current.add(const Duration(days: 14));
 
       case RecurrenceType.monthly:
-        return DateTime(current.year, current.month + 1, template.recurrenceDay ?? current.day);
+        return _addMonths(
+          current,
+          1,
+          template.recurrenceDay ?? template.startDate.day,
+        );
 
       case RecurrenceType.twiceMonthly:
-        final day1 = template.recurrenceDay ?? current.day;
+        final day1 = template.recurrenceDay ?? template.startDate.day;
         final day2 = template.recurrenceDay2 ?? 15;
 
-        if (current.day == day1) {
-          // Go to day2 of same month (or next month if day2 < day1)
-          if (day2 > day1) {
-            return DateTime(current.year, current.month, day2);
-          } else {
-            return DateTime(current.year, current.month + 1, day2);
+        if (current.day == _clampDay(current.year, current.month, day1) ||
+            (day1 >= _daysInMonth(current.year, current.month) &&
+                current.day == _daysInMonth(current.year, current.month) &&
+                day1 >= current.day)) {
+          // On (or clamped) day1 → go to day2 same month if day2 > effective day1
+          final d1 = _clampDay(current.year, current.month, day1);
+          if (day2 > d1) {
+            return DateTime(
+              current.year,
+              current.month,
+              _clampDay(current.year, current.month, day2),
+            );
           }
-        } else {
-          // Go to day1 of next month
-          return DateTime(current.year, current.month + 1, day1);
+          return _dateInMonth(current.year, current.month + 1, day2);
         }
 
+        // On day2 (or other) → day1 next month
+        return _dateInMonth(current.year, current.month + 1, day1);
+
       case RecurrenceType.quarterly:
-        return DateTime(current.year, current.month + 3, template.recurrenceDay ?? current.day);
+        return _addMonths(
+          current,
+          3,
+          template.recurrenceDay ?? template.startDate.day,
+        );
 
       case RecurrenceType.yearly:
-        return DateTime(current.year + 1, current.month, template.recurrenceDay ?? current.day);
+        final preferred = template.recurrenceDay ?? template.startDate.day;
+        return _dateInMonth(current.year + 1, current.month, preferred);
 
       case RecurrenceType.none:
-        return current.add(const Duration(days: 36500)); // far future
+        return current.add(const Duration(days: 36500));
     }
+  }
+
+  int _daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
+
+  int _clampDay(int year, int month, int preferredDay) {
+    final last = _daysInMonth(year, month);
+    return preferredDay > last ? last : preferredDay;
+  }
+
+  DateTime _dateInMonth(int year, int month, int preferredDay) {
+    // Normalize month overflow (month + 1 from Dec, etc.)
+    final normalized = DateTime(year, month, 1);
+    return DateTime(
+      normalized.year,
+      normalized.month,
+      _clampDay(normalized.year, normalized.month, preferredDay),
+    );
+  }
+
+  DateTime _addMonths(DateTime from, int months, int preferredDay) {
+    return _dateInMonth(from.year, from.month + months, preferredDay);
   }
 
   ProjectionOccurrence _createOccurrence(

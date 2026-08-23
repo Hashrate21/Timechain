@@ -209,6 +209,24 @@ class DashboardScreen extends ConsumerWidget {
 
                 final upcomingPreview = upcoming.take(10).toList();
 
+                // Amount tooltip for Unpaid Expenses
+                final String unpaidValueTooltip;
+                if (upcoming.isEmpty) {
+                  unpaidValueTooltip = 'No unpaid expenses in this range.\nSkipped items are excluded.';
+                } else {
+                  final shown = upcoming.take(15).toList();
+                  final lines = shown.map((o) {
+                    return '${_fmtShort(o.date)}  ${o.name}  ${money(o.amount)}';
+                  }).toList();
+                  if (upcoming.length > shown.length) {
+                    lines.add('…and ${upcoming.length - shown.length} more');
+                  }
+                  unpaidValueTooltip = [
+                    'Unpaid in this range:',
+                    ...lines,
+                  ].join('\n');
+                }
+
                 return SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(32, 8, 32, 32),
                   child: Column(
@@ -354,7 +372,6 @@ class DashboardScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-
                       Row(
                         children: [
                           Expanded(
@@ -363,7 +380,7 @@ class DashboardScreen extends ConsumerWidget {
                               value: money(projectedIncome),
                               icon: Icons.arrow_upward_rounded,
                               valueColor: colors.successColor,
-                              tooltip: 'Income in the range (including items marked Paid). Skipped items excluded. If "Until next pay" is chosen for end date, next pay is excluded',
+                              iconTooltip: 'Income in the range (including Paid). Skipped excluded. If “Until next pay” is the end, next pay is excluded.',
                             ),
                           ),
                           const SizedBox(width: 16),
@@ -373,7 +390,7 @@ class DashboardScreen extends ConsumerWidget {
                               value: money(projectedExpense),
                               icon: Icons.arrow_downward_rounded,
                               valueColor: colors.dangerColor,
-                              tooltip: 'Expenses in the range (including items marked Paid). Skipped items are excluded.',
+                              iconTooltip: 'Expenses in the range (including Paid). Skipped excluded.',
                               fixedAmount: showCostNature
                                   ? projectedExpenseFixed
                                   : null,
@@ -390,7 +407,9 @@ class DashboardScreen extends ConsumerWidget {
                               value: money(unpaidExpense),
                               icon: Icons.pending_actions_rounded,
                               valueColor: colors.warningColor,
-                              tooltip: 'Expenses in the range that have not yet been marked Paid. Skipped items are excluded.',
+                              iconTooltip:
+                                  'Expenses not marked Paid. Skipped excluded.',
+                              valueTooltip: unpaidValueTooltip,
                               fixedAmount: showCostNature
                                   ? unpaidExpenseFixed
                                   : null,
@@ -409,14 +428,12 @@ class DashboardScreen extends ConsumerWidget {
                               valueColor: safeToSpend >= 0
                                   ? colors.cyan
                                   : colors.dangerColor,
-                              tooltip: 'Projected balance minus your safety buffer. This is what you can still spend while staying above the buffer.',
+                              iconTooltip: 'Projected balance minus safety buffer — what you can still spend while staying above the buffer.',
                             ),
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 20),
-
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(20),
@@ -431,7 +448,7 @@ class DashboardScreen extends ConsumerWidget {
                             const Text(
                               'Balance Overview',
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -473,7 +490,7 @@ class DashboardScreen extends ConsumerWidget {
                                     label: 'Safety buffer',
                                     value: money(safety),
                                     color: colors.textSecondary,
-                                    tooltip: 'Amount you want to keep in reserve. Set in Settings. Subtracted from Projected balance to get Safe to Spend.',
+                                    tooltip: 'Reserve amount from Settings. Subtracted from Projected balance to get Safe to Spend.',
                                   ),
                                 ),
                               ],
@@ -481,9 +498,7 @@ class DashboardScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 20),
-
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -508,7 +523,7 @@ class DashboardScreen extends ConsumerWidget {
                                         child: const Text(
                                           'Upcoming Expenses',
                                           style: TextStyle(
-                                            fontSize: 16,
+                                            fontSize: 17,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -520,7 +535,7 @@ class DashboardScreen extends ConsumerWidget {
                                               ? 'Next 10 of ${upcoming.length}'
                                               : '${upcoming.length} unpaid',
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: 13,
                                             color: colors.textSecondary,
                                           ),
                                         ),
@@ -741,7 +756,8 @@ class _SummaryCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color? valueColor;
-  final String? tooltip;
+  final String? iconTooltip;
+  final String? valueTooltip;
   final double? fixedAmount;
   final double? variableAmount;
   final String Function(double)? moneyFn;
@@ -751,7 +767,8 @@ class _SummaryCard extends StatelessWidget {
     required this.value,
     required this.icon,
     this.valueColor,
-    this.tooltip,
+    this.iconTooltip,
+    this.valueTooltip,
     this.fixedAmount,
     this.variableAmount,
     this.moneyFn,
@@ -763,7 +780,40 @@ class _SummaryCard extends StatelessWidget {
     final showBar =
         fixedAmount != null && variableAmount != null && moneyFn != null;
 
-    final card = Container(
+    Widget iconBox = Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: colors.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, size: 18, color: colors.primary),
+    );
+    if (iconTooltip != null && iconTooltip!.isNotEmpty) {
+      iconBox = Tooltip(
+        message: iconTooltip!,
+        waitDuration: const Duration(milliseconds: 500),
+        child: iconBox,
+      );
+    }
+
+    Widget valueText = Text(
+      value,
+      style: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.5,
+        color: valueColor,
+      ),
+    );
+    if (valueTooltip != null && valueTooltip!.isNotEmpty) {
+      valueText = Tooltip(
+        message: valueTooltip!,
+        waitDuration: const Duration(milliseconds: 500),
+        child: valueText,
+      );
+    }
+
+    return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: colors.surface,
@@ -773,30 +823,14 @@ class _SummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: colors.primary),
-          ),
+          iconBox,
           const SizedBox(height: 16),
           Text(
             title,
-            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-              color: valueColor,
-            ),
-          ),
-          // Shared footer slot — same height on all four cards
+          valueText,
           const SizedBox(height: 10),
           SizedBox(
             height: 22,
@@ -810,14 +844,6 @@ class _SummaryCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-
-    if (tooltip == null || tooltip!.isEmpty) return card;
-
-    return Tooltip(
-      message: tooltip!,
-      waitDuration: const Duration(milliseconds: 500),
-      child: card,
     );
   }
 }
@@ -904,7 +930,7 @@ class _CostBadge extends StatelessWidget {
         child: Text(
           isFixed ? 'F' : 'V',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
             color: fg,
           ),
@@ -938,7 +964,7 @@ class _BalanceTile extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 12, color: colors.textSecondary),
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 6),
           Text(

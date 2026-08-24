@@ -80,7 +80,7 @@ class DashboardActualsSidePanel extends ConsumerWidget {
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.15,
-                          color: colors.cyan,
+                          color: colors.siderail,
                         ),
                       ),
                       const SizedBox(height: 4),

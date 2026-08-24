@@ -6,6 +6,7 @@ import '../../core/utils/category_color.dart';
 import '../../data/repositories/category_budget_repository.dart';
 import '../../domain/entities/category.dart';
 import '../providers/app_providers.dart';
+import '../../core/utils/category_color_options.dart';
 
 class AddCategoryDialog extends ConsumerStatefulWidget {
   final Category? existing;
@@ -28,52 +29,6 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
   late DateTime _budgetMonth; // first of month
 
   bool get isEditing => widget.existing != null;
-
-  final List<String> _colorOptions = [
-    '#3B82F6',
-    '#0EA5E9',
-    '#06B6D4',
-    '#14B8A6',
-    '#22FFF7',
-    '#10B981',
-    '#22C55E',
-    '#84CC16',
-    '#006104',
-    '#6366F1',
-    '#8B5CF6',
-    '#A855F7',
-    '#D946EF',
-    '#EC4899',
-    '#F472B6',
-    '#FDFD96',
-    '#FFFF00',
-    '#EAB308',
-    '#F59E0B',
-    '#F97316',
-    '#64748B',
-    '#94A3B8',
-    '#FFFFFF',
-  ];
-
-  /// Stored as "#START|#END"
-  final List<String> _gradientOptions = [
-    '#2472EE|#07c6e7',
-    '#06B6D4|#142feb',
-    '#7e46ff|#468bfc',
-    '#EC4899|#8B5CF6',
-    '#F59E0B|#EF4444',
-    '#F97316|#f5e40b',
-    '#19c58c|#06B6D4',
-    '#22C55E|#84CC16',
-    '#5357f8|#b66efb',
-    '#ee3737|#ffa651',
-    '#44638e|#94A3B8',
-    '#f98800|#ffca4d',
-    '#fd3df0|#186af0',
-    '#fd3df0|#35dc40',
-    '#ded62f|#35dc40',
-    '#35dc40|#7835dc',
-  ];
 
   static const _monthNames = [
     'January',
@@ -278,7 +233,8 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
                     spacing: 10,
                     runSpacing: 10,
                     children: [
-                      for (final c in _colorOptions) _colorDot(c, colors),
+                      for (final c in CategoryColorOptions.solids)
+                        _colorDot(c, colors),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -295,7 +251,8 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
                     spacing: 10,
                     runSpacing: 10,
                     children: [
-                      for (final c in _gradientOptions) _colorDot(c, colors),
+                      for (final c in CategoryColorOptions.gradients)
+                        _colorDot(c, colors),
                     ],
                   ),
                   const SizedBox(height: 28),

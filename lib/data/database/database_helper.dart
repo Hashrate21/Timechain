@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:path/path.dart' as p;
 
 import 'budget_paths.dart';
 import '../../domain/entities/account.dart';
@@ -31,7 +32,7 @@ class DatabaseHelper {
 
     return openDatabase(
       _currentPath!,
-      version: 16,
+      version: 17,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -69,7 +70,17 @@ class DatabaseHelper {
     await close();
     _currentPath = path;
     await BudgetPaths.writeLastPath(path);
-    _database = await _openCurrent();
+    // Open directly — do not go through _openCurrent()'s resolveInitialPath
+    if (Platform.isWindows || Platform.isLinux) {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
+    _database = await openDatabase(
+      path,
+      version: 17,
+      onCreate: _createDB,
+      onUpgrade: _upgradeDB,
+    );
   }
 
   Future<void> createAndSwitch(String displayName) async {
@@ -78,6 +89,44 @@ class DatabaseHelper {
       throw StateError('A budget named "$displayName" already exists');
     }
     await switchToPath(path);
+  }
+
+  /// Open an existing budget file at an arbitrary path.
+  Future<void> openBudgetAt(String path) async {
+    if (!await File(path).exists()) {
+      throw StateError('File not found:\n$path');
+    }
+    await switchToPath(path);
+  }
+
+  /// Excel-style Save As: copy current DB → [newPath], then switch to it.
+  Future<void> saveAsAndSwitch(String newPath) async {
+    final current = _currentPath;
+    if (current == null) {
+      throw StateError('No budget is open');
+    }
+    final from = p.normalize(current);
+    final to = p.normalize(newPath);
+    if (from == to) return;
+
+    if (await File(to).exists()) {
+      throw StateError('A file already exists at that location');
+    }
+
+    // Ensure parent folder exists
+    final parent = Directory(p.dirname(to));
+    if (!await parent.exists()) {
+      await parent.create(recursive: true);
+    }
+
+    await close();
+    await File(from).copy(to);
+    await switchToPath(to);
+  }
+
+  /// Set or clear the budget library root. Does not move files or switch DB.
+  Future<void> setLibraryRoot(String? dirPath) async {
+    await BudgetPaths.writeLibraryRoot(dirPath);
   }
 
   Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
@@ -216,6 +265,13 @@ class DatabaseHelper {
     )
   ''');
     }
+    if (oldVersion < 17) {
+      try {
+        await db.execute(
+          'ALTER TABLE settings ADD COLUMN budget_total_bar_color TEXT',
+        );
+      } catch (_) {}
+    }
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -345,7 +401,8 @@ class DatabaseHelper {
         remember_projection_range INTEGER NOT NULL DEFAULT 1,
         projection_paid_filter TEXT NOT NULL DEFAULT 'all',
         color_scheme TEXT NOT NULL DEFAULT 'defaultBlue',
-        show_cost_nature INTEGER NOT NULL DEFAULT 1
+        show_cost_nature INTEGER NOT NULL DEFAULT 1,
+        budget_total_bar_color TEXT
       )
     ''');
 
@@ -370,6 +427,7 @@ class DatabaseHelper {
       'projection_paid_filter': 'all',
       'color_scheme': 'defaultBlue',
       'show_cost_nature': 1,
+      'budget_total_bar_color': null,
     });
 
     await db.execute('''

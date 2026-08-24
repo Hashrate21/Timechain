@@ -30,6 +30,7 @@ import 'presentation/widgets/dashboard_projection_side_panel.dart';
 import 'presentation/widgets/dashboard_actuals_side_panel.dart';
 import 'presentation/widgets/transactions_side_panel.dart';
 import 'presentation/widgets/projected_series_side_panel.dart';
+import 'core/constants/theme_unlock.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,11 +72,18 @@ class BudgetApp extends ConsumerWidget {
           ThemeModeSetting.system => ThemeMode.system,
         };
 
+        final unlocked =
+            ref.watch(unlockedSchemesProvider).valueOrNull ??
+            <AppColorScheme>{};
+        final scheme = isSchemeUnlocked(settings.colorScheme, unlocked)
+            ? settings.colorScheme
+            : AppColorScheme.defaultBlue;
+
         return MaterialApp(
           title: 'Budget App',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(settings.colorScheme),
-          darkTheme: AppTheme.dark(settings.colorScheme),
+          theme: AppTheme.light(scheme),
+          darkTheme: AppTheme.dark(scheme),
           themeMode: themeMode,
           home: const HomeShell(),
         );

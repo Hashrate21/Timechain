@@ -80,13 +80,17 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.15,
-                      color: colors.cyan,
+                      color: colors.siderail,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Series',
-                    style: TextStyle(fontSize: 14, color: colors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colors.textSecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -126,7 +130,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.15,
-                      color: colors.cyan,
+                      color: colors.siderail,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -208,9 +212,9 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
     required bool isIncome,
   }) {
     final badgeBg = isFixed
-        ? colors.primary.withValues(alpha: 0.2)
-        : colors.warningColor.withValues(alpha: 0.2);
-    final badgeFg = isFixed ? colors.primary : colors.warningColor;
+        ? colors.compliment1.withValues(alpha: 0.1)
+        : colors.compliment2.withValues(alpha: 0.1);
+    final badgeFg = isFixed ? colors.compliment1 : colors.compliment2;
 
     final nameStyle = const TextStyle(
       fontSize: 13,

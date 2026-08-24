@@ -11,6 +11,9 @@ class AppColors {
   final Color cyan;
   final Color purple;
   final Color yellow;
+  final Color compliment1;
+  final Color compliment2;
+  final Color siderail;
   final Color successColor;
   final Color dangerColor;
   final Color warningColor;
@@ -26,6 +29,9 @@ class AppColors {
     required this.cyan,
     required this.purple,
     required this.yellow,
+    required this.compliment1,
+    required this.compliment2,
+    required this.siderail,
     required this.successColor,
     required this.dangerColor,
     required this.warningColor,
@@ -94,8 +100,14 @@ class AppColors {
         return isDark ? _neonDark : _neonLight;
       case AppColorScheme.orange:
         return isDark ? _bitcoinDark : _bitcoinLight;
-      case AppColorScheme.mono:
-        return isDark ? _monoDark : _monoLight;
+      case AppColorScheme.neutral:
+        return isDark ? _neutralDark : _neutralLight;
+      case AppColorScheme.sky:
+        return isDark ? _skyDark : _skyLight;
+      case AppColorScheme.modern:
+        return isDark ? _modernDark : _modernLight;
+      case AppColorScheme.warcraft:
+        return isDark ? _warcraftDark : _warcraftLight;
     }
   }
 
@@ -109,6 +121,9 @@ class AppColors {
     cyan: Color(0xFF06B6D4),
     purple: Color.fromARGB(255, 57, 62, 78),
     yellow: Color(0xFFEDB926),
+    compliment1: Color.fromARGB(211, 40, 141, 209),
+    compliment2: Color(0xFFC69B6D),
+    siderail: Color(0xFF06B6D4),
     successColor: Color(0xFF10B981),
     dangerColor: Color(0xFFEF4444),
     warningColor: Color(0xFFF59E0B),
@@ -123,8 +138,11 @@ class AppColors {
     border: Color(0xFFD0D5DD),
     primary: Color(0xFF3B82F6),
     cyan: Color(0xFF06B6D4),
-    purple: Color(0xFF8B5CF6),
+    purple: Color.fromARGB(255, 141, 141, 141),
     yellow: Color.fromARGB(255, 164, 33, 216),
+    compliment1: Color.fromARGB(255, 64, 102, 207),
+    compliment2: Color(0xFFF48CBA),
+    siderail: Color(0xFF3B82F6),
     successColor: Color(0xFF10B981),
     dangerColor: Color(0xFFEF4444),
     warningColor: Color(0xFFF59E0B),
@@ -142,6 +160,9 @@ class AppColors {
     cyan: Color.fromARGB(255, 34, 218, 224),
     purple: Color(0xFFBF5AF2),
     yellow: Color(0xFFEDB926),
+    compliment1: Color.fromARGB(255, 183, 18, 248),
+    compliment2: Color.fromARGB(255, 85, 255, 108),
+    siderail: Color.fromARGB(255, 34, 218, 224),
     successColor: Color(0xFF39FF14),
     dangerColor: Color(0xFFFF2E63),
     warningColor: Color(0xFFf1cb0a),
@@ -153,11 +174,14 @@ class AppColors {
     background: Color.fromARGB(255, 236, 241, 255),
     surface: Color.fromARGB(255, 231, 238, 255),
     surfaceElevated: Color(0xFFffffff),
-    border: Color.fromARGB(255, 207, 54, 212),
+    border: Color.fromARGB(255, 146, 216, 221),
     primary: Color(0xFF00B8D9),
     cyan: Color(0xFFE91E8C),
     purple: Color(0xFF9C27B0),
     yellow: Color.fromARGB(255, 126, 14, 231),
+    compliment1: Color.fromRGBO(185, 9, 162, 1),
+    compliment2: Color.fromARGB(255, 12, 159, 245),
+    siderail: Color(0xFFE91E8C),
     successColor: Color(0xFF00C853),
     dangerColor: Color(0xFFD50000),
     warningColor: Color(0xFFFFAB00),
@@ -172,12 +196,15 @@ class AppColors {
     surfaceElevated: Color(0xFF000000),
     border: Color.fromARGB(255, 211, 120, 0),
     primary: Color.fromARGB(255, 199, 116, 16), // classic BTC orange
-    cyan: Color(0xFFFACC15), // lighter orange highlight
+    cyan: Color(0xFF06B6D4), // lighter orange highlight
     purple: Color(0xFFE87B0E), // deeper orange accent
     yellow: Color.fromARGB(255, 38, 91, 237),
+    compliment1: Color.fromARGB(255, 44, 127, 250),
+    compliment2: Color.fromARGB(255, 218, 221, 35),
+    siderail: Color(0xFFFACC15),
     successColor: Color(0xFF22C55E),
     dangerColor: Color(0xFFEF4444),
-    warningColor: Color.fromARGB(255, 53, 72, 245),
+    warningColor: Color.fromARGB(255, 202, 33, 151),
     textPrimary: Color.fromARGB(255, 230, 224, 216),
     textSecondary: Color(0xFFA8A29E),
   );
@@ -188,17 +215,20 @@ class AppColors {
     surfaceElevated: Color(0xFFFFFFFF),
     border: Color(0xFF777575),
     primary: Color(0xFFE8840C), // slightly deeper for contrast on light
-    cyan: Color(0xFFF7931A),
+    cyan: Color(0xFF06B6D4),
     purple: Color(0xFFC2410C),
     yellow: Color.fromARGB(255, 0, 0, 0),
+    compliment1: Color.fromARGB(255, 43, 43, 43),
+    compliment2: Color(0xFF910AEB),
+    siderail: Color.fromARGB(255, 223, 131, 19),
     successColor: Color(0xFF16A34A),
     dangerColor: Color(0xFFDC2626),
     warningColor: Color(0xFFD97706),
     textPrimary: Color(0xFF1C1917),
     textSecondary: Color(0xFF78716C),
   );
-  // ===== Placeholder 2 — Pure mono (grey / charcoal) =====
-  static const _monoDark = AppColors(
+  // ===== Placeholder 2 — Pure neutral (grey / charcoal) =====
+  static const _neutralDark = AppColors(
     background: Color(0xFF0C0C0C),
     surface: Color(0xFF161616),
     surfaceElevated: Color(0xFF1F1F1F),
@@ -207,6 +237,9 @@ class AppColors {
     cyan: Color(0xFFA3A3A3), // mid grey secondary
     purple: Color(0xFF737373), // muted tertiary
     yellow: Color.fromARGB(255, 224, 224, 224),
+    compliment1: Color.fromARGB(213, 223, 223, 223),
+    compliment2: Color.fromARGB(255, 153, 153, 153),
+    siderail: Color(0xFFA3A3A3),
     successColor: Color(0xFF22C55E), // keep readable utilities
     dangerColor: Color(0xFFEF4444),
     warningColor: Color(0xFFF59E0B),
@@ -214,7 +247,7 @@ class AppColors {
     textSecondary: Color(0xFFc2bfbf),
   );
 
-  static const _monoLight = AppColors(
+  static const _neutralLight = AppColors(
     background: Color.fromARGB(
       255,
       207,
@@ -228,11 +261,142 @@ class AppColors {
     cyan: Color(0xFF525252),
     purple: Color(0xFF737373),
     yellow: Color.fromARGB(255, 0, 0, 0),
+    compliment1: Color.fromARGB(255, 25, 25, 25),
+    compliment2: Color.fromARGB(255, 133, 133, 133),
+    siderail: Color(0xFF525252),
     successColor: Color(0xFF16A34A),
     dangerColor: Color(0xFFDC2626),
     warningColor: Color(0xFFD97706),
     textPrimary: Color(0xFF0A0A0A),
     textSecondary: Color.fromARGB(255, 85, 84, 84),
+  );
+  // ===== Sky — midnight / daytime =====
+  static const _skyDark = AppColors(
+    // Midnight sky
+    background: Color(0xFF0B1220), // deep night navy
+    surface: Color(0xFF121A2B), // panel
+    surfaceElevated: Color(0xFF1A2438), // raised cards
+    border: Color(0xFF2A3A55), // cool steel edge
+    primary: Color(0xFF5B9FE8), // soft starlight blue
+    cyan: Color(0xFF38BDF8), // clear sky accent
+    purple: Color(0xFF7C8CF0), // twilight indigo
+    yellow: Color(0xFFF5D76E), // moonlight / star warm
+    // F/V bars (fixed / variable)
+    compliment1: Color.fromARGB(255, 79, 147, 231), // fixed — sky blue
+    compliment2: Color.fromARGB(255, 135, 96, 250), // variable — soft violet
+    siderail: Color.fromARGB(255, 219, 97, 154),
+    successColor: Color(0xFF34D399),
+    dangerColor: Color(0xFFF87171),
+    warningColor: Color(0xFFFBBF24),
+    textPrimary: Color(0xFFE8EEF8),
+    textSecondary: Color(0xFF94A3B8),
+  );
+
+  static const _skyLight = AppColors(
+    // Daytime sky
+    background: Color(0xFFD6E4F5), // pale sky wash
+    surface: Color(0xFFE4EEF8), // soft cloud panel
+    surfaceElevated: Color(0xFFF7FBFF), // near-white card
+    border: Color(0xFFB8C9DC), // muted horizon line
+    primary: Color(0xFF2563EB), // clear daytime blue
+    cyan: Color.fromARGB(255, 233, 69, 211), // bright sky
+    purple: Color.fromARGB(255, 199, 199, 199), // soft sky-indigo
+    yellow: Color(0xFFD97706), // sun / warm accent
+    // F/V bars
+    compliment1: Color(0xFF3B82F6), // fixed — primary blue
+    compliment2: Color.fromARGB(255, 117, 76, 212), // variable — violet
+    siderail: Color.fromARGB(255, 13, 105, 241),
+    successColor: Color(0xFF059669),
+    dangerColor: Color(0xFFDC2626),
+    warningColor: Color(0xFFD97706),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF64748B),
+  );
+  // ===== VS Code Modern  =====
+  static const _modernDark = AppColors(
+    background: Color(0xFF181818), // Screen background
+    surface: Color(0xFF1F1F1F), // panel
+    surfaceElevated: Color(0xFF313131), // raised cards
+    border: Color.fromARGB(255, 0, 0, 0), // borders
+    primary: Color(0xFF569CD6), // buttons / icons
+    cyan: Color(0xFFDCDCAA), // lighter mint accent
+    purple: Color.fromARGB(255, 80, 80, 80), // soft leaf
+    yellow: Color(0xFFFBBF24), // warm gold contrast (statements)
+    // F / V
+    compliment1: Color(0xFF569CD6), // fixed bar
+    compliment2: Color.fromARGB(204, 190, 190, 190), // variable bar
+    siderail: Color(0xFFc586c0), // Header text
+    successColor: Color(0xFF4ADE80),
+    dangerColor: Color(0xFFF87171),
+    warningColor: Color(0xFFFBBF24),
+    textPrimary: Color.fromARGB(255, 223, 235, 224),
+    textSecondary: Color(0xFF9CA3AF),
+  );
+
+  static const _modernLight = AppColors(
+    background: Color.fromARGB(255, 241, 241, 241), // white
+    surface: Color.fromARGB(255, 228, 226, 226), // off white
+    surfaceElevated: Color.fromARGB(255, 218, 221, 219), // near-white card
+    border: Color.fromARGB(255, 90, 90, 90), // grey
+    primary: Color.fromARGB(
+      255,
+      144,
+      31,
+      197,
+    ), // stronger green on light (QBO-ish)
+    cyan: Color(0xFF3FC7EB), // emerald secondary
+    purple: Color.fromARGB(255, 139, 139, 139), // fresh accent
+    yellow: Color(0xFFD97706), // amber (invoices / alerts)
+    // F / V
+    compliment1: Color.fromARGB(255, 18, 112, 175), // fixed
+    compliment2: Color.fromARGB(255, 209, 130, 27), // variable — teal
+    siderail: Color.fromARGB(255, 29, 29, 29),
+    successColor: Color(0xFF16A34A),
+    dangerColor: Color(0xFFDC2626),
+    warningColor: Color(0xFFD97706),
+    textPrimary: Color.fromARGB(255, 24, 24, 24),
+    textSecondary: Color.fromARGB(255, 49, 55, 63),
+  );
+  // ===== Warcraft — class colors, neutral chrome =====
+  // Chrome: black / white / grey. Accents spread across classes (no single-class hero).
+  static const _warcraftDark = AppColors(
+    background: Color(0xFF0A0A0C), // black
+    surface: Color(0xFF141416), // dark grey panel
+    surfaceElevated: Color(0xFF1C1C20), // raised
+    border: Color(0xFF2E2E34), // steel grey
+    primary: Color(0xFFC69B6D), // Shaman — classic UI blue
+    cyan: Color(0xFF3FC7EB), // Mage
+    purple: Color.fromARGB(255, 48, 48, 48), // Warlock
+    yellow: Color(0xFFFFF468), // Rogue
+    // F / V — two other classes
+    compliment1: Color(0xFFAAD372), // Hunter (fixed)
+    compliment2: Color(0xFF0070DD), // Paladin (variable)
+    siderail: Color(0xFF3FC7EB),
+    successColor: Color(0xFF00FF98), // Monk
+    dangerColor: Color(0xFFC41E3A), // Death Knight
+    warningColor: Color(0xFFFF7C0A), // Druid
+    textPrimary: Color.fromARGB(255, 226, 225, 225), // Priest
+    textSecondary: Color(0xFF9CA3AF), // grey
+  );
+
+  static const _warcraftLight = AppColors(
+    // Same classes, slightly deeper where needed for contrast on light
+    background: Color(0xFFE8E8EC), // light grey wash
+    surface: Color(0xFFF2F2F5),
+    surfaceElevated: Color(0xFFFFFFFF), // white cards
+    border: Color(0xFFC4C4CC),
+    primary: Color(0xFFC41E3A), // Shaman
+    cyan: Color(0xFFA330C9), // Mage (deepened)
+    purple: Color(0xFF6B6CD4), // Warlock (deepened)
+    yellow: Color(0xFFC4A800), // Rogue (deepened for light bg)
+    compliment1: Color(0xFF8788EE), // Hunter (deepened)
+    compliment2: Color(0xFF3FC7EB), // Paladin (deepened)
+    siderail: Color(0xFFA330C9),
+    successColor: Color(0xFF33937F), // Monk-ish (readable)
+    dangerColor: Color(0xFFC41E3A), // Death Knight
+    warningColor: Color(0xFFE56B00), // Druid (deepened)
+    textPrimary: Color(0xFF121214), // near-black
+    textSecondary: Color(0xFF5C5C66),
   );
 }
 

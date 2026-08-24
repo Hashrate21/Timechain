@@ -4,24 +4,24 @@ Desktop budgeting for **projections** and **actuals** — plan ahead, track spen
 
 **Privacy first:** no accounts, no sign-up, no cloud sync, no bank linking. Your data stays on your device.
 
-> **Status:** Windows beta (`v0.2.3`) — friend testing, not for sale yet.  
-> Planned paid model: **one-time** license (~$29–30), not a subscription.
+> **Status:** Windows beta (`v0.2.x`) — friend testing, not for sale yet.  
+> Planned paid model: **one-time** (~$29–30), not a subscription. Early sales may be a simple download (license keys optional later).
 
 ---
 
 ## What it does
 
-- **Projection engine** — recurring income/expenses, timeline, paid/skip, running balance, safe-to-spend  
-- **Actuals** — transactions, accounts, category spending, actual form templates  
+- **Projection engine** — recurring income/expenses, timeline, paid/skip, running balance, safe-to-spend, remaining unpaid flow  
+- **Actuals** — transactions, accounts, category spending, actual form templates (never auto-post)  
 - **Transfers** — move money between accounts without counting as income or expense  
 - **External (untracked) accounts** — multiple named transfer counterparties outside this budget’s net worth (archive/restore; not on Accounts charts)  
-- **Fixed vs Variable** — classify projected series; optional badges/mix in Settings  
+- **Fixed vs Variable** — classify projected series; optional badges/mix (toggle in Settings)  
 - **Categories** — monthly Set budgets or targets from projection; progress bars (solid or gradient colors)  
-- **Analytics** — Budget / Activity / Comparison tabs (targets, performance, trends, projected vs actual, expense mix, net transfers)  
+- **Analytics** — Budget / Activity / Comparison tabs (targets, performance, trends, projected vs actual, expense mix, net transfers); optional Total bar color on Budget Performance  
 - **Tools** — debt repayment & savings/growth calculators (what-if only; remember last inputs per account; export schedule CSV)  
-- **Wide desktop layout** — main content stays readable on large monitors; optional **side panels** (budget snapshot, account net worth, projection overdue/paid, series lists, and more) when the window is wide enough  
+- **Wide desktop layout** — main content stays readable on large monitors; optional **side panels** when the window is wide enough  
 - **Modes** — Combined · Projection only · Actuals only  
-- **Multi-budget** — create and switch separate budget files  
+- **Multi-budget files** — library folder, switch (including recent files), open a `.db` from anywhere, save as a copy  
 - **Import / export** — CSV and paste import for transactions; CSV export (transactions + projections + calculator schedules)  
 - **Guide** — in-app User Guide, Glossary, and About (with search)  
 
@@ -59,16 +59,25 @@ Windows may show **SmartScreen** (“Windows protected your PC”) because the b
 2. Unzip → **Right-click the app → Open** (unsigned; Gatekeeper will warn).  
 3. Notarization is **not** done for beta.
 
+**Updating:** download the newer zip and replace the app folder. Your budget files stay under the app documents path (see below)—they are not inside the zip.
+
 ---
 
 ## Data location
 
-Budgets are **local SQLite** files under the app documents folder.  
-Use **Settings** to create/switch budgets and to import/export.
+Budgets are **local SQLite** (`.db`) files. By default they live under the app documents area (e.g. a `BudgetApp` / `budgets` folder).  
 
-Calculator presets are stored **inside each budget file** (switching budgets switches saved calculator inputs too).
+In **Settings** you can:
 
-There is **no remote backup** — copy your budget files yourself if they matter.
+- Create or **switch** budgets (library list + recent files)  
+- Choose a **library folder**  
+- **Open** a `.db` from another location  
+- **Save as** (copy the current file and switch to it)  
+- Import / export CSV  
+
+Calculator presets are stored **inside each budget file** (switching budgets switches those inputs too).
+
+There is **no remote backup** — copy your `.db` files yourself if they matter.
 
 ---
 
@@ -76,12 +85,12 @@ There is **no remote backup** — copy your budget files yourself if they matter
 
 | Scheme | Notes |
 |--------|--------|
-| Default Blue | Classic |
+| Default Blue | Calm baseline |
+| Warcraft | Bold accent theme |
 | Tokyo Neon Nights | High-contrast accents |
-| Bitcoin | Warm orange |
-| Mono | Neutral grey |
+| Mono | Neutral chrome (status colors still used for meaning) |
 
-**Light / dark** is independent of color scheme.
+**Light / dark** is independent of color scheme. Additional schemes may exist in the build for testing and are not always listed in Settings.
 
 ---
 
@@ -107,7 +116,7 @@ Debt and savings calculators are **what-if only**. They never post transactions 
 
 ## Desktop layout (quick note)
 
-On a large monitor the main column stays at a comfortable width so lists and cards don’t stretch edge-to-edge. If you widen the window further, **side panels** may appear with extra context (they are optional; everything important stays in the main view).
+On a large monitor the main column stays at a comfortable width so lists and cards don’t stretch edge-to-edge. If you widen the window further, **side panels** may appear with extra context (optional; everything important stays in the main view).
 
 Monthly recurrence uses a **preferred day of month** and clamps to the last valid day (e.g. the 31st → 30th in shorter months, 28/29 in February)—not the 1st of the next month.
 
@@ -117,9 +126,9 @@ Monthly recurrence uses a **preferred day of month** and clamps to the last vali
 
 | Kind | Example | Meaning |
 |------|---------|---------|
-| **App version** | `0.2.3` | User-facing, GitHub release tags |
+| **App version** | `0.2.3` / `0.2.4` | User-facing, GitHub release tags |
 | **Build number** | `+N` in `pubspec.yaml` | Monotonic package build; does not reset |
-| **DB schema** | e.g. `16` | Internal migrations only |
+| **DB schema** | e.g. `17` | Internal migrations only |
 
 ---
 

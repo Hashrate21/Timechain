@@ -715,6 +715,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               mixHistory: mixHistory,
                               trendMonthLabels: trendMonthLabels,
                               topTrends: topTrends,
+                              budgetTotalBarColor: settings.budgetTotalBarColor,
                             ),
                             AnalyticsTab.activity => ActivityTab(
                               monthLabel: monthLabel,

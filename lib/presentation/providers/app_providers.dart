@@ -20,6 +20,7 @@ import '../../domain/services/projection_service.dart';
 import '../../data/repositories/actual_template_repository.dart';
 import '../../domain/entities/actual_template.dart';
 import '../../data/repositories/calculator_preset_repository.dart';
+import '../../data/database/theme_unlocks.dart';
 
 final activeBudgetPathProvider = StateProvider<String?>((ref) => null);
 
@@ -679,3 +680,7 @@ enum AccountsChartRange { d30, d90, ytd, all }
 final accountsChartRangeProvider = StateProvider<AccountsChartRange>(
   (ref) => AccountsChartRange.d90,
 );
+
+final unlockedSchemesProvider = FutureProvider<Set<AppColorScheme>>((ref) {
+  return ThemeUnlocks.readUnlockedSchemes();
+});

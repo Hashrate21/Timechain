@@ -8,6 +8,7 @@ import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
 import '../widgets/add_projected_dialog.dart';
+import '../../core/utils/category_color.dart';
 
 bool _isEndedPriorMonth(ProjectedTransaction t, DateTime today) {
   final end = t.recurrenceEnd;
@@ -69,7 +70,9 @@ class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
     final categoryNames = <String, String>{
       for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.name,
     };
-
+    final categoryColors = <String, String>{
+      for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.color,
+    };
     return Column(
       children: [
         Padding(
@@ -255,6 +258,7 @@ class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
                       transaction: tx,
                       isIncome: isIncome,
                       categoryName: categoryNames[tx.categoryId] ?? 'Unknown',
+                      categoryColor: categoryColors[tx.categoryId],
                       selectedCategoryId: _selectedCategoryId,
                       selectedCostNature: _selectedCostNature,
                       showCostNature: showCostNature,
@@ -297,6 +301,7 @@ class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
                     transaction: tx,
                     isIncome: isIncome,
                     categoryName: categoryNames[tx.categoryId] ?? 'Unknown',
+                    categoryColor: categoryColors[tx.categoryId],
                     selectedCategoryId: _selectedCategoryId,
                     selectedCostNature: _selectedCostNature,
                     showCostNature: showCostNature,
@@ -332,6 +337,7 @@ class _ProjectedCard extends ConsumerWidget {
   final ProjectedTransaction transaction;
   final bool isIncome;
   final String categoryName;
+  final String? categoryColor; // NEW
   final String? selectedCategoryId;
   final CostNature? selectedCostNature;
   final bool showCostNature;
@@ -344,6 +350,7 @@ class _ProjectedCard extends ConsumerWidget {
     required this.transaction,
     required this.isIncome,
     required this.categoryName,
+    this.categoryColor,
     required this.selectedCategoryId,
     required this.selectedCostNature,
     required this.showCostNature,
@@ -396,17 +403,30 @@ class _ProjectedCard extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: forceDim
-                    ? colors.textSecondary
-                    : (transaction.isPaid
-                          ? colors.successColor
-                          : colors.warningColor),
-                shape: BoxShape.circle,
-              ),
+            Builder(
+              builder: (context) {
+                final catColor = categoryColor == null
+                    ? CategoryColor.parse('', fallback: colors.primary)
+                    : CategoryColor.parse(
+                        categoryColor!,
+                        fallback: colors.primary,
+                      );
+                return Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: forceDim
+                        ? colors.textSecondary
+                        : (catColor.isGradient ? null : catColor.start),
+                    gradient: forceDim || !catColor.isGradient
+                        ? null
+                        : LinearGradient(
+                            colors: [catColor.start, catColor.end!],
+                          ),
+                  ),
+                );
+              },
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -541,9 +561,9 @@ class _ListCostBadge extends StatelessWidget {
     final colors = AppColors.of(context);
     final isFixed = nature == CostNature.fixed;
     final bg = isFixed
-        ? colors.primary.withValues(alpha: selected ? 0.35 : 0.18)
-        : colors.warningColor.withValues(alpha: selected ? 0.35 : 0.18);
-    final fg = isFixed ? colors.primary : colors.warningColor;
+        ? colors.compliment1.withValues(alpha: selected ? 0.35 : 0.10)
+        : colors.compliment2.withValues(alpha: selected ? 0.35 : 0.10);
+    final fg = isFixed ? colors.compliment1 : colors.compliment2;
 
     return Tooltip(
       message: selected

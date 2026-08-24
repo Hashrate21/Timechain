@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/theme_unlock.dart';
 import '../../core/theme/app_colors.dart';
+import '../../data/database/theme_unlocks.dart';
+import '../../domain/entities/app_settings.dart';
+import '../providers/app_providers.dart';
 
-class HelpScreen extends StatefulWidget {
+class HelpScreen extends ConsumerStatefulWidget {
   const HelpScreen({super.key});
 
   @override
-  State<HelpScreen> createState() => _HelpScreenState();
+  ConsumerState<HelpScreen> createState() => _HelpScreenState();
 }
 
-class _HelpScreenState extends State<HelpScreen> {
+class _HelpScreenState extends ConsumerState<HelpScreen> {
   final _searchController = TextEditingController();
   String _query = '';
 
@@ -25,6 +30,39 @@ class _HelpScreenState extends State<HelpScreen> {
       if (p.toLowerCase().contains(_query)) return true;
     }
     return false;
+  }
+
+  Future<void> _onVersionLongPress() async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (_) => const _UnlockThemeDialog(),
+    );
+
+    if (!mounted) return;
+    if (code == null || code.trim().isEmpty) return;
+
+    final scheme = schemeForCode(code);
+    if (scheme == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Invalid code')));
+      return;
+    }
+
+    final unlocked =
+        ref.read(unlockedSchemesProvider).valueOrNull ?? <AppColorScheme>{};
+    if (unlocked.contains(scheme) || freeColorSchemes.contains(scheme)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Theme already available')));
+      return;
+    }
+
+    await ThemeUnlocks.addUnlockedScheme(scheme);
+    ref.invalidate(unlockedSchemesProvider);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Unlocked ${scheme.name}')));
   }
 
   @override
@@ -68,7 +106,7 @@ class _HelpScreenState extends State<HelpScreen> {
         'Transfer Checking → Untracked lowers Checking only. Transfer Untracked → Checking '
             'raises Checking only. Neither counts as an expense or income.',
         'Untracked does not appear on the Accounts screen or in net worth. '
-            'Manage externals in Settings (add, rename, archive, restore).',
+            'Manage externals under Accounts (add, rename, archive, restore).',
         'To track a real balance inside the app, add a normal account instead and transfer '
             'between tracked accounts.',
       ]),
@@ -106,11 +144,10 @@ class _HelpScreenState extends State<HelpScreen> {
             'marked paid so far this month, versus the monthly target.',
       ]),
       _GuideSection('Settings', [
-        'Create or switch budgets.',
+        'Create or switch budgets, open a .db, or save as a copy.',
         'Change theme and color scheme.',
         'Change app mode, defaults, and display options.',
         'Import and export your data.',
-        'Manage external (untracked) accounts: add, edit, archive, restore.',
       ]),
     ];
 
@@ -210,7 +247,6 @@ class _HelpScreenState extends State<HelpScreen> {
           Expanded(
             child: TabBarView(
               children: [
-                // ---------- User Guide ----------
                 _ScrollBody(
                   children: [
                     if (filteredGuide.isEmpty)
@@ -231,8 +267,6 @@ class _HelpScreenState extends State<HelpScreen> {
                       ],
                   ],
                 ),
-
-                // ---------- Glossary ----------
                 _ScrollBody(
                   children: [
                     if (filteredGlossary.isEmpty)
@@ -251,8 +285,6 @@ class _HelpScreenState extends State<HelpScreen> {
                         _Term(e.term, e.definitions),
                   ],
                 ),
-
-                // ---------- About ----------
                 _ScrollBody(
                   children: [
                     if (_query.isNotEmpty &&
@@ -266,7 +298,7 @@ class _HelpScreenState extends State<HelpScreen> {
                           'Privacy',
                           'App structure',
                           'Timechainrecords@protonmail.com',
-                          'Version 0.2.3',
+                          'Version 0.2.4',
                         ]))
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
@@ -311,11 +343,14 @@ class _HelpScreenState extends State<HelpScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        'Version 0.2.3',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: colors.textSecondary,
+                      GestureDetector(
+                        onLongPress: _onVersionLongPress,
+                        child: Text(
+                          'Version 0.2.4',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                     ],
@@ -437,6 +472,51 @@ class _Term extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _UnlockThemeDialog extends StatefulWidget {
+  const _UnlockThemeDialog();
+
+  @override
+  State<_UnlockThemeDialog> createState() => _UnlockThemeDialogState();
+}
+
+class _UnlockThemeDialogState extends State<_UnlockThemeDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return AlertDialog(
+      backgroundColor: colors.surface,
+      title: const Text('Unlock theme'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(
+          labelText: 'Code',
+          hintText: 'Enter unlock code',
+        ),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Unlock'),
+        ),
+      ],
     );
   }
 }

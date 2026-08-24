@@ -96,7 +96,7 @@ class AccountsSidePanel extends ConsumerWidget {
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.2,
-                            color: colors.cyan,
+                            color: colors.siderail,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -119,7 +119,7 @@ class AccountsSidePanel extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: colors.cyan,
+                            color: colors.siderail,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -142,10 +142,10 @@ class AccountsSidePanel extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
+                            color: colors.siderail,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 1),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: SizedBox(
@@ -179,15 +179,15 @@ class AccountsSidePanel extends ConsumerWidget {
                                   ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 1),
                         Text(
                           totalAL <= 0
                               ? '—'
                               : 'Assets ${(assetFrac * 100).toStringAsFixed(0)}%  ·  Liabilities ${((1 - assetFrac) * 100).toStringAsFixed(0)}%',
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: colors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -198,7 +198,7 @@ class AccountsSidePanel extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: colors.cyan,
+                            color: colors.siderail,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -221,7 +221,7 @@ class AccountsSidePanel extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: colors.cyan,
+                            color: colors.siderail,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -290,8 +290,8 @@ class AccountsSidePanel extends ConsumerWidget {
             k,
             style: TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: colors.textSecondary,
+              fontWeight: FontWeight.w600,
+              color: colors.textPrimary,
             ),
           ),
         ),

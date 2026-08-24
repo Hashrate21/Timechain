@@ -14,7 +14,15 @@ enum ProjectionHorizonMode { eom, nextPay, custom }
 
 enum ProjectionPaidFilter { all, unpaid, paid }
 
-enum AppColorScheme { defaultBlue, neonNights, orange, mono }
+enum AppColorScheme {
+  defaultBlue,
+  neonNights,
+  orange,
+  neutral,
+  sky,
+  modern,
+  warcraft,
+}
 
 class AppSettings extends Equatable {
   final AppMode appMode;
@@ -41,6 +49,10 @@ class AppSettings extends Equatable {
 
   final AppColorScheme colorScheme;
 
+  /// Budget Performance "Total" bar.
+  /// null/empty = theme default. Same format as categories: "#RRGGBB" or "#START|#END".
+  final String? budgetTotalBarColor;
+
   /// When true: show Fixed/Variable badges on lists and mix bars on Projection dashboard.
   final bool showCostNature;
 
@@ -63,6 +75,7 @@ class AppSettings extends Equatable {
     this.projectionPaidFilter = ProjectionPaidFilter.all,
     this.colorScheme = AppColorScheme.defaultBlue,
     this.showCostNature = true,
+    this.budgetTotalBarColor,
   });
 
   AppSettings copyWith({
@@ -84,8 +97,10 @@ class AppSettings extends Equatable {
     ProjectionPaidFilter? projectionPaidFilter,
     AppColorScheme? colorScheme,
     bool? showCostNature,
+    String? budgetTotalBarColor,
     bool clearCustomLookbackStart = false,
     bool clearCustomHorizonEnd = false,
+    bool clearBudgetTotalBarColor = false,
   }) {
     return AppSettings(
       appMode: appMode ?? this.appMode,
@@ -113,6 +128,9 @@ class AppSettings extends Equatable {
       projectionPaidFilter: projectionPaidFilter ?? this.projectionPaidFilter,
       colorScheme: colorScheme ?? this.colorScheme,
       showCostNature: showCostNature ?? this.showCostNature,
+      budgetTotalBarColor: clearBudgetTotalBarColor
+          ? null
+          : (budgetTotalBarColor ?? this.budgetTotalBarColor),
     );
   }
 
@@ -136,5 +154,6 @@ class AppSettings extends Equatable {
     projectionPaidFilter,
     colorScheme,
     showCostNature,
+    budgetTotalBarColor,
   ];
 }

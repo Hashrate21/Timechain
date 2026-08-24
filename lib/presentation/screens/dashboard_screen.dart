@@ -195,6 +195,17 @@ class DashboardScreen extends ConsumerWidget {
                   }
                 }
 
+                // Unpaid income (non-skipped) for Remaining
+                double unpaidIncome = 0;
+                for (final occ in occurrences) {
+                  if (skippedIds.contains(occ.id)) continue;
+                  if (paidIds.contains(occ.id)) continue;
+                  if (occ.type == TransactionType.income) {
+                    unpaidIncome += occ.amount;
+                  }
+                }
+
+                final remaining = unpaidIncome - unpaidExpense;
                 final safeToSpend = projectedBalance - safety;
                 final upcoming =
                     occurrences
@@ -422,13 +433,16 @@ class DashboardScreen extends ConsumerWidget {
                           const SizedBox(width: 16),
                           Expanded(
                             child: _SummaryCard(
-                              title: 'Safe to Spend',
-                              value: money(safeToSpend),
-                              icon: Icons.savings_rounded,
-                              valueColor: safeToSpend >= 0
-                                  ? colors.cyan
+                              title: 'Remaining',
+                              value: money(remaining),
+                              icon: Icons.account_balance_wallet_rounded,
+                              valueColor: remaining >= 0
+                                  ? colors.successColor
                                   : colors.dangerColor,
-                              iconTooltip: 'Projected balance minus safety buffer — what you can still spend while staying above the buffer.',
+                              iconTooltip:
+                                  'Unpaid income minus unpaid expenses still in this range. '
+                                  'Skipped excluded. Not the same as Safe to Spend '
+                                  '(which also applies starting balance and the safety buffer).',
                             ),
                           ),
                         ],
@@ -491,6 +505,21 @@ class DashboardScreen extends ConsumerWidget {
                                     value: money(safety),
                                     color: colors.textSecondary,
                                     tooltip: 'Reserve amount from Settings. Subtracted from Projected balance to get Safe to Spend.',
+                                  ),
+                                ),
+                                Container(
+                                  width: 1,
+                                  height: 48,
+                                  color: colors.border,
+                                ),
+                                Expanded(
+                                  child: _BalanceTile(
+                                    label: 'Safe to spend',
+                                    value: money(safeToSpend),
+                                    color: safeToSpend >= 0
+                                        ? colors.cyan
+                                        : colors.dangerColor,
+                                    tooltip: 'Projected balance minus safety buffer — what you can still spend while staying above the buffer.',
                                   ),
                                 ),
                               ],
@@ -827,13 +856,17 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             title,
-            style: TextStyle(fontSize: 14, color: colors.textSecondary),
+            style: TextStyle(
+              fontSize: 15,
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 4),
           valueText,
           const SizedBox(height: 10),
           SizedBox(
-            height: 22,
+            height: 24,
             child: showBar
                 ? _FixedVariableBar(
                     fixed: fixedAmount!,
@@ -880,13 +913,13 @@ class _FixedVariableBar extends StatelessWidget {
                       if (fFrac > 0)
                         Expanded(
                           flex: (fFrac * 1000).round().clamp(1, 1000),
-                          child: Container(color: colors.primary),
+                          child: Container(color: colors.compliment1),
                         ),
                       if (vFrac > 0)
                         Expanded(
                           flex: (vFrac * 1000).round().clamp(1, 1000),
                           child: Container(
-                            color: colors.warningColor.withValues(alpha: 0.85),
+                            color: colors.compliment2.withValues(alpha: 0.85),
                           ),
                         ),
                     ],
@@ -894,12 +927,35 @@ class _FixedVariableBar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 3),
-        Text(
-          total <= 0 ? '—' : 'F ${money(fixed)} · V ${money(variable)}',
-          style: TextStyle(fontSize: 10, color: colors.textSecondary),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        total <= 0
+            ? Text(
+                '—',
+                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+              )
+            : Text.rich(
+                TextSpan(
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  children: [
+                    TextSpan(
+                      text: 'F ${money(fixed)}',
+                      style: TextStyle(
+                        color: colors.compliment1,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const TextSpan(text: ' · '),
+                    TextSpan(
+                      text: 'V ${money(variable)}',
+                      style: TextStyle(
+                        color: colors.compliment2,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
       ],
     );
   }
@@ -915,9 +971,9 @@ class _CostBadge extends StatelessWidget {
     final colors = AppColors.of(context);
     final isFixed = nature == CostNature.fixed;
     final bg = isFixed
-        ? colors.primary.withValues(alpha: 0.18)
-        : colors.warningColor.withValues(alpha: 0.18);
-    final fg = isFixed ? colors.primary : colors.warningColor;
+        ? colors.compliment1.withValues(alpha: 0.15)
+        : colors.compliment2.withValues(alpha: 0.10);
+    final fg = isFixed ? colors.compliment1 : colors.compliment2;
 
     return Tooltip(
       message: isFixed ? 'Fixed' : 'Variable',

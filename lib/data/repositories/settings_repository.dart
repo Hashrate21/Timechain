@@ -83,6 +83,7 @@ class SettingsRepository {
         orElse: () => AppColorScheme.defaultBlue,
       ),
       showCostNature: (map['show_cost_nature'] as int?) != 0,
+      budgetTotalBarColor: map['budget_total_bar_color'] as String?,
     );
   }
 
@@ -118,6 +119,7 @@ class SettingsRepository {
         'projection_paid_filter': effective.projectionPaidFilter.name,
         'color_scheme': effective.colorScheme.name,
         'show_cost_nature': effective.showCostNature ? 1 : 0,
+        'budget_total_bar_color': effective.budgetTotalBarColor,
       },
       where: 'id = ?',
       whereArgs: [1],

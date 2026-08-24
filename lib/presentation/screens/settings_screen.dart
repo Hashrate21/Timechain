@@ -13,6 +13,9 @@ import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
 import '../widgets/paste_transactions_dialog.dart';
+import '../../core/constants/theme_unlock.dart'; // path to your free/codes/helpers file
+
+// import '../../data/database/theme_unlocks.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -33,6 +36,137 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     });
   }
 
+  Future<void> _afterBudgetChange() async {
+    ref.read(activeBudgetPathProvider.notifier).state =
+        DatabaseHelper.instance.currentPath;
+    invalidateAllBudgetData(ref);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _changeLibraryFolder() async {
+    final path = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: 'Choose budget library folder',
+    );
+    if (path == null) return;
+    try {
+      await DatabaseHelper.instance.setLibraryRoot(path);
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Library folder:\n$path')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _resetLibraryFolder() async {
+    await DatabaseHelper.instance.setLibraryRoot(null);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Library reset to app default folder')),
+    );
+  }
+
+  Future<void> _openBudgetFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Open budget',
+      type: FileType.custom,
+      allowedExtensions: ['db'],
+    );
+    if (result == null || result.files.isEmpty) return;
+    final path = result.files.single.path;
+    if (path == null) return;
+    try {
+      await DatabaseHelper.instance.openBudgetAt(path);
+      await _afterBudgetChange();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Opened ${BudgetPaths.displayName(path)}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _saveBudgetAs() async {
+    final current = DatabaseHelper.instance.currentPath;
+    if (current == null) return;
+    final suggested = BudgetPaths.safeFileName(
+      BudgetPaths.displayName(current),
+    );
+    final path = await FilePicker.platform.saveFile(
+      dialogTitle: 'Save budget as',
+      fileName: suggested,
+      type: FileType.custom,
+      allowedExtensions: ['db'],
+    );
+    if (path == null) return;
+    var out = path;
+    if (!out.toLowerCase().endsWith('.db')) out = '$out.db';
+    try {
+      await DatabaseHelper.instance.saveAsAndSwitch(out);
+      await _afterBudgetChange();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saved and switched to ${BudgetPaths.displayName(out)}',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+  /*  THIS IS FOR UNLOCK CODE CODING
+  Future<void> _showUnlockThemeDialog(AppSettings settings) async {
+    final code = await showDialog<String>(
+      context: context,
+      builder: (_) => const _UnlockThemeDialog(),
+    );
+
+    if (!mounted) return;
+    if (code == null || code.trim().isEmpty) return;
+
+    final scheme = schemeForCode(code);
+    if (scheme == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Invalid code')));
+      return;
+    }
+
+    final unlocked =
+        ref.read(unlockedSchemesProvider).valueOrNull ?? <AppColorScheme>{};
+    if (unlocked.contains(scheme) || freeColorSchemes.contains(scheme)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${_schemeLabel(scheme)} is already available')),
+      );
+      return;
+    }
+
+    await ThemeUnlocks.addUnlockedScheme(scheme);
+    ref.invalidate(unlockedSchemesProvider);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Unlocked ${_schemeLabel(scheme)}. Use Color scheme to select it.',
+        ),
+      ),
+    );
+    // Do NOT call _save(colorScheme: scheme) here until this is stable
+    // Apply scheme on next frames — after dialog is fully gone
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!mounted) return;
+    await _save(settings.copyWith(colorScheme: scheme));
+  }
+  */
+
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(settingsProvider);
@@ -45,6 +179,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return settingsAsync.when(
       data: (settings) {
         final showBudgetDefaults = settings.appMode != AppMode.actuals;
+        final unlocked =
+            ref.watch(unlockedSchemesProvider).valueOrNull ??
+            <AppColorScheme>{};
+        final displayScheme = isSchemeUnlocked(settings.colorScheme, unlocked)
+            ? settings.colorScheme
+            : AppColorScheme.defaultBlue;
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(32, 8, 32, 40),
           child: Column(
@@ -52,39 +192,79 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               const _SectionTitle(title: 'Budget file'),
               const SizedBox(height: 12),
-              _SettingsCard(
-                child: Column(
-                  children: [
-                    _SettingRow(
-                      icon: Icons.folder_rounded,
-                      title: 'Current budget',
-                      subtitle: budgetName,
-                      trailing: const SizedBox.shrink(),
+              FutureBuilder<String>(
+                future: BudgetPaths.budgetsDir().then((d) => d.path),
+                builder: (context, snap) {
+                  final libraryPath = snap.data ?? '…';
+                  final currentPath =
+                      activePath ?? DatabaseHelper.instance.currentPath ?? '';
+                  return _SettingsCard(
+                    child: Column(
+                      children: [
+                        // 1 — Current + Switch (library + recents)
+                        _SettingRow(
+                          icon: Icons.folder_rounded,
+                          title: budgetName,
+                          subtitle: currentPath.isEmpty
+                              ? 'Current budget'
+                              : currentPath,
+                          trailing: _ValueButton(
+                            value: 'Switch',
+                            onTap: _switchBudgetDialog,
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        // 2 — Library folder
+                        _SettingRow(
+                          icon: Icons.drive_folder_upload_rounded,
+                          title: 'Budget library folder',
+                          subtitle: libraryPath,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _ValueButton(
+                                value: 'Change',
+                                onTap: _changeLibraryFolder,
+                              ),
+                              const SizedBox(width: 8),
+                              _ValueButton(
+                                value: 'Default',
+                                onTap: _resetLibraryFolder,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        // 3 — Open / Save as menu
+                        _SettingRow(
+                          icon: Icons.folder_open_rounded,
+                          title: 'Budget files',
+                          subtitle: 'Create in library, or open / save a .db anywhere',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _ValueButton(
+                                value: 'Create',
+                                onTap: _createBudgetDialog,
+                              ),
+                              const SizedBox(width: 8),
+                              _ValueButton(
+                                value: 'Open',
+                                onTap: _openBudgetFile,
+                              ),
+                              const SizedBox(width: 8),
+                              _ValueButton(
+                                value: 'Save as',
+                                onTap: _saveBudgetAs,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const Divider(height: 1),
-                    _SettingRow(
-                      icon: Icons.swap_horiz_rounded,
-                      title: 'Switch budget',
-                      subtitle: 'Open another budget stored by this app',
-                      trailing: _ValueButton(
-                        value: 'Switch',
-                        onTap: _switchBudgetDialog,
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    _SettingRow(
-                      icon: Icons.add_box_outlined,
-                      title: 'Create new budget',
-                      subtitle: 'Empty budget with default categories',
-                      trailing: _ValueButton(
-                        value: 'Create',
-                        onTap: _createBudgetDialog,
-                      ),
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
-
               const SizedBox(height: 28),
 
               const _SectionTitle(title: 'Appearance'),
@@ -106,12 +286,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _SettingRow(
                       icon: Icons.palette_rounded,
                       title: 'Color scheme',
-                      subtitle: _schemeLabel(settings.colorScheme),
+                      subtitle: _schemeLabel(displayScheme),
                       trailing: _ValueButton(
-                        value: _schemeShort(settings.colorScheme),
+                        value: _schemeShort(displayScheme),
                         onTap: () => _cycleColorScheme(settings),
                       ),
                     ),
+                    /*          THESE ARE IF YOU WANT CODE UNLOCK ROW
+                    const Divider(height: 1),
+                    _SettingRow(
+                      icon: Icons.lock_open_rounded,
+                      title: 'Unlock theme',
+                      subtitle: 'Enter a code for a hidden color scheme',
+                      trailing: _ValueButton(
+                        value: 'Code',
+                        onTap: () => _showUnlockThemeDialog(settings),
+                      ),
+                    ),
+                    */
                   ],
                 ),
               ),
@@ -372,7 +564,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
               Center(
                 child: Text(
-                  'Budget App  •  v0.2.3',
+                  'Budget App  •  v0.2.4',
                   style: TextStyle(fontSize: 13, color: colors.textSecondary),
                 ),
               ),
@@ -637,39 +829,82 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _switchBudgetDialog() async {
-    final paths = await BudgetPaths.listBudgetPaths();
+    final libraryPaths = await BudgetPaths.listBudgetPaths();
+    final recents = await BudgetPaths.readRecents();
     if (!mounted) return;
     final current = DatabaseHelper.instance.currentPath;
 
     final chosen = await showDialog<String>(
       context: context,
       builder: (context) {
+        final colors = AppColors.of(context);
         return AlertDialog(
           title: const Text('Switch budget'),
           content: SizedBox(
-            width: 360,
-            child: paths.isEmpty
-                ? const Text('No budgets found.')
-                : ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: paths.length,
-                    itemBuilder: (context, i) {
-                      final path = paths[i];
-                      final name = BudgetPaths.displayName(path);
-                      final selected = path == current;
-                      return ListTile(
-                        title: Text(name),
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Library',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  if (libraryPaths.isEmpty)
+                    Text(
+                      'No budgets in library folder.',
+                      style: TextStyle(color: colors.textSecondary),
+                    )
+                  else
+                    for (final path in libraryPaths)
+                      ListTile(
+                        dense: true,
+                        title: Text(BudgetPaths.displayName(path)),
                         subtitle: Text(
                           p.basename(path),
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(fontSize: 11),
                         ),
-                        trailing: selected
-                            ? Icon(Icons.check, color: AppColors.primaryBlue)
+                        trailing: path == current
+                            ? Icon(Icons.check, color: colors.primary)
                             : null,
                         onTap: () => Navigator.pop(context, path),
-                      );
-                    },
-                  ),
+                      ),
+                  if (recents.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Recent',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final path in recents)
+                      ListTile(
+                        dense: true,
+                        title: Text(BudgetPaths.displayName(path)),
+                        subtitle: Text(
+                          path,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        trailing: path == current
+                            ? Icon(Icons.check, color: colors.primary)
+                            : null,
+                        onTap: () => Navigator.pop(context, path),
+                      ),
+                  ],
+                ],
+              ),
+            ),
           ),
           actions: [
             TextButton(
@@ -682,11 +917,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     if (chosen == null || chosen == current) return;
-    await switchBudget(ref, chosen);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Switched to ${BudgetPaths.displayName(chosen)}')),
-    );
+    try {
+      await switchBudget(ref, chosen);
+      // If switchBudget only handles library paths, use:
+      // await DatabaseHelper.instance.openBudgetAt(chosen);
+      ref.read(activeBudgetPathProvider.notifier).state =
+          DatabaseHelper.instance.currentPath;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Switched to ${BudgetPaths.displayName(chosen)}'),
+        ),
+      );
+    } catch (e) {
+      // Recent file missing, etc.
+      try {
+        await DatabaseHelper.instance.openBudgetAt(chosen);
+        await _afterBudgetChange();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Opened ${BudgetPaths.displayName(chosen)}')),
+        );
+      } catch (e2) {
+        await BudgetPaths.removeRecent(chosen);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e2')));
+      }
+    }
   }
 
   Future<void> _createBudgetDialog() async {
@@ -722,6 +980,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (name == null || name.isEmpty) return;
     try {
       await createBudget(ref, name);
+      ref.read(activeBudgetPathProvider.notifier).state =
+          DatabaseHelper.instance.currentPath;
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Created "$name"')));
@@ -865,19 +1125,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     AppColorScheme.defaultBlue => 'Default Blue',
     AppColorScheme.neonNights => 'Tokyo Neon Nights',
     AppColorScheme.orange => 'Orange',
-    AppColorScheme.mono => 'Mono',
+    AppColorScheme.neutral => 'Neutral',
+    AppColorScheme.sky => 'Sky',
+    AppColorScheme.modern => 'Modern',
+    AppColorScheme.warcraft => 'Warcraft',
   };
 
   String _schemeShort(AppColorScheme s) => switch (s) {
     AppColorScheme.defaultBlue => 'Blue',
     AppColorScheme.neonNights => 'Neon',
     AppColorScheme.orange => 'Orange',
-    AppColorScheme.mono => 'Mono',
+    AppColorScheme.neutral => 'Neutral',
+    AppColorScheme.sky => 'Sky',
+    AppColorScheme.modern => 'Modern',
+    AppColorScheme.warcraft => 'Warcraft',
   };
 
   Future<void> _cycleColorScheme(AppSettings settings) async {
-    const order = AppColorScheme.values;
-    final i = order.indexOf(settings.colorScheme);
+    final unlocked =
+        ref.read(unlockedSchemesProvider).valueOrNull ?? <AppColorScheme>{};
+    final order = visibleSchemes(unlocked);
+    if (order.isEmpty) return;
+
+    var i = order.indexOf(settings.colorScheme);
+    if (i < 0) i = 0; // locked scheme no longer visible → start of free list
     final next = order[(i + 1) % order.length];
     await _save(settings.copyWith(colorScheme: next));
   }
@@ -1045,6 +1316,51 @@ class _ModeOption extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _UnlockThemeDialog extends StatefulWidget {
+  const _UnlockThemeDialog();
+
+  @override
+  State<_UnlockThemeDialog> createState() => _UnlockThemeDialogState();
+}
+
+class _UnlockThemeDialogState extends State<_UnlockThemeDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return AlertDialog(
+      backgroundColor: colors.surface,
+      title: const Text('Unlock theme'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(
+          labelText: 'Code',
+          hintText: 'Enter unlock code',
+        ),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Unlock'),
+        ),
+      ],
     );
   }
 }

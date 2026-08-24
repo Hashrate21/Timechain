@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/category_color.dart';
+import '../../core/utils/category_color_options.dart';
 import '../../domain/entities/app_settings.dart';
+import '../providers/app_providers.dart';
 import '../widgets/category_treemap.dart';
 import 'analytics_shared.dart';
 
-class BudgetTab extends StatefulWidget {
+class BudgetTab extends ConsumerStatefulWidget {
   final String monthLabel;
   final AppMode appMode;
   final bool isDark;
   final bool useProjectionDefault;
   final bool usePaidFill;
   final bool showCostNature;
+  final String? budgetTotalBarColor;
 
   final String Function(double) money;
   final String Function(double) money0;
@@ -56,22 +61,74 @@ class BudgetTab extends StatefulWidget {
     required this.trendMonthLabels,
     required this.topTrends,
     required this.showCostNature,
+    required this.budgetTotalBarColor,
   });
 
   @override
-  State<BudgetTab> createState() => _BudgetTabState();
+  ConsumerState<BudgetTab> createState() => _BudgetTabState();
 }
 
-class _BudgetTabState extends State<BudgetTab> {
+class _BudgetTabState extends ConsumerState<BudgetTab> {
   CategoryView _view = CategoryView.share;
   String? _hoveredId;
   String? _selectedId;
   final Set<String> _hiddenTrendIds = {};
 
+  BoxDecoration _totalBarDecoration({
+    required AppColors colors,
+    required bool over,
+    required String? barColor,
+  }) {
+    if (over) {
+      return BoxDecoration(color: colors.dangerColor);
+    }
+
+    final raw = barColor;
+    if (raw == null || raw.isEmpty) {
+      return BoxDecoration(
+        gradient: LinearGradient(
+          colors: [colors.successColor, colors.warningColor],
+        ),
+      );
+    }
+    final cc = CategoryColor.parse(raw, fallback: colors.primary);
+    if (cc.isGradient) {
+      return BoxDecoration(
+        gradient: LinearGradient(colors: [cc.start, cc.end!]),
+      );
+    }
+    return BoxDecoration(color: cc.start);
+  }
+
+  Future<void> _openTotalBarColorPicker() async {
+    final settings =
+        ref.read(settingsProvider).valueOrNull ?? const AppSettings();
+
+    final result = await showDialog<Object?>(
+      context: context,
+      builder: (ctx) =>
+          _TotalBarColorDialog(current: widget.budgetTotalBarColor),
+    );
+    if (result == null) return;
+
+    final repo = ref.read(settingsRepositoryProvider);
+    if (result == _TotalBarColorDialog.resetSentinel) {
+      await repo.updateSettings(
+        settings.copyWith(clearBudgetTotalBarColor: true),
+      );
+    } else if (result is String) {
+      await repo.updateSettings(settings.copyWith(budgetTotalBarColor: result));
+    }
+    ref.invalidate(settingsProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-
+    final settings =
+        ref.watch(settingsProvider).valueOrNull ?? const AppSettings();
+    final barColor =
+        settings.budgetTotalBarColor; // use this, not only the prop
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -182,7 +239,7 @@ class _BudgetTabState extends State<BudgetTab> {
 
         const SizedBox(height: 20),
 
-        // ── Budget Performance (above mix) ───────────────────────────
+        // ── Budget Performance ───────────────────────────────────────
         AnalyticsCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,9 +286,24 @@ class _BudgetTabState extends State<BudgetTab> {
                               color:
                                   widget.totalBudget > 0 &&
                                       widget.totalSpentFill > widget.totalBudget
-                                  ? AppColors.danger
+                                  ? colors.dangerColor
                                   : null,
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Bar color',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            icon: Icon(
+                              Icons.more_horiz,
+                              size: 20,
+                              color: colors.textSecondary,
+                            ),
+                            onPressed: _openTotalBarColorPicker,
                           ),
                         ],
                       ),
@@ -264,18 +336,10 @@ class _BudgetTabState extends State<BudgetTab> {
                                       widthFactor: factor,
                                       child: Container(
                                         width: width,
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            colors: over
-                                                ? const [
-                                                    Color(0xFFEF4444),
-                                                    Color(0xFFEF4444),
-                                                  ]
-                                                : const [
-                                                    Color(0xFF76ff71),
-                                                    Color(0xFFEE850D),
-                                                  ],
-                                          ),
+                                        decoration: _totalBarDecoration(
+                                          colors: colors,
+                                          over: over,
+                                          barColor: barColor,
                                         ),
                                       ),
                                     ),
@@ -314,7 +378,7 @@ class _BudgetTabState extends State<BudgetTab> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: over ? const Color(0xFFEF4444) : null,
+                                color: over ? colors.dangerColor : null,
                               ),
                             ),
                           ],
@@ -342,10 +406,12 @@ class _BudgetTabState extends State<BudgetTab> {
                                           ? null
                                           : (cc.isGradient ? null : cc.start),
                                       gradient: over
-                                          ? const LinearGradient(
+                                          ? LinearGradient(
                                               colors: [
-                                                Color(0xFFEF4444),
-                                                Color(0xFFF87171),
+                                                colors.dangerColor,
+                                                colors.dangerColor.withValues(
+                                                  alpha: 0.75,
+                                                ),
                                               ],
                                             )
                                           : (cc.isGradient
@@ -411,7 +477,6 @@ class _BudgetTabState extends State<BudgetTab> {
           ),
         ],
 
-        // ── Category trends (projection only) ────────────────────────
         if (widget.appMode == AppMode.projection) ...[
           const SizedBox(height: 20),
           _CategoryTrendsCard(
@@ -439,7 +504,92 @@ class _BudgetTabState extends State<BudgetTab> {
   }
 }
 
-// ── Private cards (keep in this file) ────────────────────────────────
+// ── Total bar color dialog ───────────────────────────────────────────
+
+class _TotalBarColorDialog extends StatefulWidget {
+  static const resetSentinel = Object();
+
+  final String? current;
+  const _TotalBarColorDialog({this.current});
+
+  @override
+  State<_TotalBarColorDialog> createState() => _TotalBarColorDialogState();
+}
+
+class _TotalBarColorDialogState extends State<_TotalBarColorDialog> {
+  late String? _selected = widget.current;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
+    Widget dot(String value) {
+      final selected = _selected == value;
+      final parsed = CategoryColor.parse(value, fallback: colors.primary);
+      return GestureDetector(
+        onTap: () => setState(() => _selected = value),
+        child: Container(
+          width: 32,
+          height: 32,
+          decoration: parsed.decoration().copyWith(
+            border: selected ? Border.all(color: Colors.white, width: 3) : null,
+          ),
+        ),
+      );
+    }
+
+    return AlertDialog(
+      backgroundColor: colors.surface,
+      title: const Text('Total bar color'),
+      content: SizedBox(
+        width: 360,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Color', style: TextStyle(color: colors.textSecondary)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [for (final c in CategoryColorOptions.solids) dot(c)],
+              ),
+              const SizedBox(height: 16),
+              Text('Gradients', style: TextStyle(color: colors.textSecondary)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final c in CategoryColorOptions.gradients) dot(c),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () =>
+              Navigator.pop(context, _TotalBarColorDialog.resetSentinel),
+          child: const Text('Theme default'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _selected == null || _selected!.isEmpty
+              ? null
+              : () => Navigator.pop(context, _selected),
+          child: const Text('Apply'),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Private cards ────────────────────────────────────────────────────
 
 class _ProjectedExpenseMixCard extends StatelessWidget {
   final String monthLabel;

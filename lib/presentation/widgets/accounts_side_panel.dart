@@ -79,6 +79,22 @@ class AccountsSidePanel extends ConsumerWidget {
                     AccountsChartRange.all => 'All',
                   };
 
+                  // External (untracked) nets for the same range
+                  final externals = accounts
+                      .where((a) => a.isUntracked && a.isActive)
+                      .toList();
+
+                  final externalNets = <_Mover>[];
+                  for (final a in externals) {
+                    final n = _netTransfersForAccount(
+                      accountId: a.id,
+                      transactions: transactions,
+                      rangeStart: bounds.$1,
+                      rangeEnd: bounds.$2,
+                    );
+                    externalNets.add(_Mover(name: a.name, delta: n));
+                  }
+                  externalNets.sort((a, b) => b.delta.compareTo(a.delta));
                   return Container(
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
@@ -264,6 +280,70 @@ class AccountsSidePanel extends ConsumerWidget {
                               ),
                             );
                           }),
+
+                        // ── External transfers (same range) ──
+                        const SizedBox(height: 16),
+                        Divider(height: 1, color: colors.border),
+                        const SizedBox(height: 14),
+                        Text(
+                          'External transfers ($rangeLabel)',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: colors.siderail,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Net transferred · not in net worth',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (externalNets.isEmpty)
+                          Text(
+                            'No external accounts',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: colors.textSecondary,
+                            ),
+                          )
+                        else
+                          ...externalNets.map((m) {
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      m.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${m.delta >= 0 ? '+' : ''}${money(m.delta)}',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: m.delta == 0
+                                          ? colors.textSecondary
+                                          : m.delta > 0
+                                          ? colors.successColor
+                                          : colors.dangerColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
                       ],
                     ),
                   );
@@ -347,6 +427,28 @@ class AccountsSidePanel extends ConsumerWidget {
       balance = _apply(balance, t);
     }
     return balance - startBal;
+  }
+
+  /// Net transfer amount for an account in [rangeStart, rangeEnd] (inclusive).
+  /// Only transfer legs are counted; sign is already stored on the leg.
+  double _netTransfersForAccount({
+    required String accountId,
+    required List<ActualTransaction> transactions,
+    required DateTime rangeStart,
+    required DateTime rangeEnd,
+  }) {
+    final start = DateTime(rangeStart.year, rangeStart.month, rangeStart.day);
+    final end = DateTime(rangeEnd.year, rangeEnd.month, rangeEnd.day);
+
+    double net = 0;
+    for (final t in transactions) {
+      if (t.type != TransactionType.transfer) continue;
+      if (t.accountId != accountId) continue;
+      final d = DateTime(t.date.year, t.date.month, t.date.day);
+      if (d.isBefore(start) || d.isAfter(end)) continue;
+      net += t.amount;
+    }
+    return net;
   }
 
   double _apply(double balance, ActualTransaction t) {

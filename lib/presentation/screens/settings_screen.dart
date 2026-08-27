@@ -1122,23 +1122,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   String _schemeLabel(AppColorScheme s) => switch (s) {
-    AppColorScheme.defaultBlue => 'Default Blue',
+    AppColorScheme.defaultBlue => 'Ocean Breeze',
     AppColorScheme.neonNights => 'Tokyo Neon Nights',
     AppColorScheme.orange => 'Orange',
     AppColorScheme.neutral => 'Neutral',
-    AppColorScheme.sky => 'Sky',
+    AppColorScheme.sky => 'Midnight Sky and Daytime Sky',
     AppColorScheme.modern => 'Modern',
-    AppColorScheme.warcraft => 'Warcraft',
+    AppColorScheme.azeroth => 'Warcraft inspired',
   };
 
   String _schemeShort(AppColorScheme s) => switch (s) {
-    AppColorScheme.defaultBlue => 'Blue',
+    AppColorScheme.defaultBlue => 'Ocean',
     AppColorScheme.neonNights => 'Neon',
     AppColorScheme.orange => 'Orange',
     AppColorScheme.neutral => 'Neutral',
     AppColorScheme.sky => 'Sky',
     AppColorScheme.modern => 'Modern',
-    AppColorScheme.warcraft => 'Warcraft',
+    AppColorScheme.azeroth => 'Azeroth',
   };
 
   Future<void> _cycleColorScheme(AppSettings settings) async {

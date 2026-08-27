@@ -9,7 +9,7 @@ class AppColors {
   final Color border;
   final Color primary;
   final Color cyan;
-  final Color purple;
+  final Color railborder;
   final Color yellow;
   final Color compliment1;
   final Color compliment2;
@@ -27,7 +27,7 @@ class AppColors {
     required this.border,
     required this.primary,
     required this.cyan,
-    required this.purple,
+    required this.railborder,
     required this.yellow,
     required this.compliment1,
     required this.compliment2,
@@ -68,7 +68,7 @@ class AppColors {
     end: Alignment.bottomRight,
   );
 
-  static const purpleGradient = LinearGradient(
+  static const railborderGradient = LinearGradient(
     colors: [accentPurple, primaryBlue],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -106,8 +106,8 @@ class AppColors {
         return isDark ? _skyDark : _skyLight;
       case AppColorScheme.modern:
         return isDark ? _modernDark : _modernLight;
-      case AppColorScheme.warcraft:
-        return isDark ? _warcraftDark : _warcraftLight;
+      case AppColorScheme.azeroth:
+        return isDark ? _azerothDark : _azerothLight;
     }
   }
 
@@ -119,7 +119,7 @@ class AppColors {
     border: Color(0xFF2A2E3A),
     primary: Color(0xFF3B82F6),
     cyan: Color(0xFF06B6D4),
-    purple: Color.fromARGB(255, 57, 62, 78),
+    railborder: Color.fromARGB(255, 57, 62, 78),
     yellow: Color(0xFFEDB926),
     compliment1: Color.fromARGB(211, 40, 141, 209),
     compliment2: Color(0xFFC69B6D),
@@ -133,19 +133,19 @@ class AppColors {
 
   static const _defaultLight = AppColors(
     background: Color.fromARGB(255, 200, 206, 216),
-    surface: Color.fromARGB(255, 210, 215, 219),
-    surfaceElevated: Color.fromARGB(255, 241, 242, 243),
+    surface: Color.fromARGB(255, 218, 222, 226),
+    surfaceElevated: Color.fromARGB(255, 232, 233, 235),
     border: Color(0xFFD0D5DD),
     primary: Color(0xFF3B82F6),
     cyan: Color(0xFF06B6D4),
-    purple: Color.fromARGB(255, 141, 141, 141),
+    railborder: Color.fromARGB(255, 141, 141, 141),
     yellow: Color.fromARGB(255, 164, 33, 216),
     compliment1: Color.fromARGB(255, 64, 102, 207),
-    compliment2: Color(0xFFF48CBA),
+    compliment2: Color.fromARGB(255, 224, 86, 171),
     siderail: Color(0xFF3B82F6),
     successColor: Color(0xFF10B981),
     dangerColor: Color(0xFFEF4444),
-    warningColor: Color(0xFFF59E0B),
+    warningColor: Color.fromARGB(255, 221, 144, 10),
     textPrimary: Color(0xFF0F172A),
     textSecondary: Color(0xFF64748B),
   );
@@ -158,7 +158,7 @@ class AppColors {
     border: Color.fromARGB(255, 30, 201, 207),
     primary: Color.fromARGB(255, 182, 24, 182),
     cyan: Color.fromARGB(255, 34, 218, 224),
-    purple: Color(0xFFBF5AF2),
+    railborder: Color.fromARGB(255, 30, 80, 155),
     yellow: Color(0xFFEDB926),
     compliment1: Color.fromARGB(255, 183, 18, 248),
     compliment2: Color.fromARGB(255, 85, 255, 108),
@@ -174,10 +174,10 @@ class AppColors {
     background: Color.fromARGB(255, 236, 241, 255),
     surface: Color.fromARGB(255, 231, 238, 255),
     surfaceElevated: Color(0xFFffffff),
-    border: Color.fromARGB(255, 146, 216, 221),
+    border: Color.fromARGB(255, 101, 219, 228),
     primary: Color(0xFF00B8D9),
     cyan: Color(0xFFE91E8C),
-    purple: Color(0xFF9C27B0),
+    railborder: Color(0xFF9C27B0),
     yellow: Color.fromARGB(255, 126, 14, 231),
     compliment1: Color.fromRGBO(185, 9, 162, 1),
     compliment2: Color.fromARGB(255, 12, 159, 245),
@@ -197,7 +197,7 @@ class AppColors {
     border: Color.fromARGB(255, 211, 120, 0),
     primary: Color.fromARGB(255, 199, 116, 16), // classic BTC orange
     cyan: Color(0xFF06B6D4), // lighter orange highlight
-    purple: Color(0xFFE87B0E), // deeper orange accent
+    railborder: Color(0xFFE87B0E), // deeper orange accent
     yellow: Color.fromARGB(255, 38, 91, 237),
     compliment1: Color.fromARGB(255, 44, 127, 250),
     compliment2: Color.fromARGB(255, 218, 221, 35),
@@ -216,7 +216,7 @@ class AppColors {
     border: Color(0xFF777575),
     primary: Color(0xFFE8840C), // slightly deeper for contrast on light
     cyan: Color(0xFF06B6D4),
-    purple: Color(0xFFC2410C),
+    railborder: Color(0xFFC2410C),
     yellow: Color.fromARGB(255, 0, 0, 0),
     compliment1: Color.fromARGB(255, 43, 43, 43),
     compliment2: Color(0xFF910AEB),
@@ -235,7 +235,7 @@ class AppColors {
     border: Color(0xFF2E2E2E),
     primary: Color.fromARGB(255, 138, 134, 134), // light grey as accent on dark
     cyan: Color(0xFFA3A3A3), // mid grey secondary
-    purple: Color(0xFF737373), // muted tertiary
+    railborder: Color(0xFF737373), // muted tertiary
     yellow: Color.fromARGB(255, 224, 224, 224),
     compliment1: Color.fromARGB(213, 223, 223, 223),
     compliment2: Color.fromARGB(255, 153, 153, 153),
@@ -259,7 +259,7 @@ class AppColors {
     border: Color(0xFFa1a1a1),
     primary: Color(0xFF171717), // near-black accent on light
     cyan: Color(0xFF525252),
-    purple: Color(0xFF737373),
+    railborder: Color.fromARGB(255, 185, 185, 185),
     yellow: Color.fromARGB(255, 0, 0, 0),
     compliment1: Color.fromARGB(255, 25, 25, 25),
     compliment2: Color.fromARGB(255, 133, 133, 133),
@@ -279,7 +279,7 @@ class AppColors {
     border: Color(0xFF2A3A55), // cool steel edge
     primary: Color(0xFF5B9FE8), // soft starlight blue
     cyan: Color(0xFF38BDF8), // clear sky accent
-    purple: Color(0xFF7C8CF0), // twilight indigo
+    railborder: Color.fromARGB(255, 114, 43, 110), // twilight indigo
     yellow: Color(0xFFF5D76E), // moonlight / star warm
     // F/V bars (fixed / variable)
     compliment1: Color.fromARGB(255, 79, 147, 231), // fixed — sky blue
@@ -294,13 +294,13 @@ class AppColors {
 
   static const _skyLight = AppColors(
     // Daytime sky
-    background: Color(0xFFD6E4F5), // pale sky wash
+    background: Color.fromARGB(255, 212, 225, 240), // pale sky wash
     surface: Color(0xFFE4EEF8), // soft cloud panel
     surfaceElevated: Color(0xFFF7FBFF), // near-white card
     border: Color(0xFFB8C9DC), // muted horizon line
     primary: Color(0xFF2563EB), // clear daytime blue
     cyan: Color.fromARGB(255, 233, 69, 211), // bright sky
-    purple: Color.fromARGB(255, 199, 199, 199), // soft sky-indigo
+    railborder: Color.fromARGB(255, 199, 199, 199), // soft sky-indigo
     yellow: Color(0xFFD97706), // sun / warm accent
     // F/V bars
     compliment1: Color(0xFF3B82F6), // fixed — primary blue
@@ -320,7 +320,7 @@ class AppColors {
     border: Color.fromARGB(255, 0, 0, 0), // borders
     primary: Color(0xFF569CD6), // buttons / icons
     cyan: Color(0xFFDCDCAA), // lighter mint accent
-    purple: Color.fromARGB(255, 80, 80, 80), // soft leaf
+    railborder: Color.fromARGB(255, 51, 51, 51), // soft leaf
     yellow: Color(0xFFFBBF24), // warm gold contrast (statements)
     // F / V
     compliment1: Color(0xFF569CD6), // fixed bar
@@ -335,21 +335,21 @@ class AppColors {
 
   static const _modernLight = AppColors(
     background: Color.fromARGB(255, 241, 241, 241), // white
-    surface: Color.fromARGB(255, 228, 226, 226), // off white
+    surface: Color.fromARGB(255, 235, 234, 234), // off white
     surfaceElevated: Color.fromARGB(255, 218, 221, 219), // near-white card
     border: Color.fromARGB(255, 90, 90, 90), // grey
     primary: Color.fromARGB(
       255,
-      144,
-      31,
-      197,
+      162,
+      39,
+      219,
     ), // stronger green on light (QBO-ish)
     cyan: Color(0xFF3FC7EB), // emerald secondary
-    purple: Color.fromARGB(255, 139, 139, 139), // fresh accent
+    railborder: Color.fromARGB(255, 139, 139, 139), // fresh accent
     yellow: Color(0xFFD97706), // amber (invoices / alerts)
     // F / V
-    compliment1: Color.fromARGB(255, 18, 112, 175), // fixed
-    compliment2: Color.fromARGB(255, 209, 130, 27), // variable — teal
+    compliment1: Color.fromARGB(255, 53, 53, 53), // fixed
+    compliment2: Color.fromARGB(255, 165, 49, 84), // variable — teal
     siderail: Color.fromARGB(255, 29, 29, 29),
     successColor: Color(0xFF16A34A),
     dangerColor: Color(0xFFDC2626),
@@ -359,14 +359,14 @@ class AppColors {
   );
   // ===== Warcraft — class colors, neutral chrome =====
   // Chrome: black / white / grey. Accents spread across classes (no single-class hero).
-  static const _warcraftDark = AppColors(
+  static const _azerothDark = AppColors(
     background: Color(0xFF0A0A0C), // black
     surface: Color(0xFF141416), // dark grey panel
     surfaceElevated: Color(0xFF1C1C20), // raised
     border: Color(0xFF2E2E34), // steel grey
     primary: Color(0xFFC69B6D), // Shaman — classic UI blue
     cyan: Color(0xFF3FC7EB), // Mage
-    purple: Color.fromARGB(255, 48, 48, 48), // Warlock
+    railborder: Color.fromARGB(255, 48, 48, 48), // Warlock
     yellow: Color(0xFFFFF468), // Rogue
     // F / V — two other classes
     compliment1: Color(0xFFAAD372), // Hunter (fixed)
@@ -379,7 +379,7 @@ class AppColors {
     textSecondary: Color(0xFF9CA3AF), // grey
   );
 
-  static const _warcraftLight = AppColors(
+  static const _azerothLight = AppColors(
     // Same classes, slightly deeper where needed for contrast on light
     background: Color(0xFFE8E8EC), // light grey wash
     surface: Color(0xFFF2F2F5),
@@ -387,7 +387,7 @@ class AppColors {
     border: Color(0xFFC4C4CC),
     primary: Color(0xFFC41E3A), // Shaman
     cyan: Color(0xFFA330C9), // Mage (deepened)
-    purple: Color(0xFF6B6CD4), // Warlock (deepened)
+    railborder: Color(0xFF6B6CD4), // Warlock (deepened)
     yellow: Color(0xFFC4A800), // Rogue (deepened for light bg)
     compliment1: Color(0xFF8788EE), // Hunter (deepened)
     compliment2: Color(0xFF3FC7EB), // Paladin (deepened)

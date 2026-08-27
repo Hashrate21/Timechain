@@ -223,7 +223,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
     final amountStyle = TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w700,
-      color: isIncome ? colors.successColor : colors.cyan,
+      color: isIncome ? colors.successColor : colors.primary,
     );
     final amountText = money(amount);
 
@@ -234,7 +234,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
       decoration: BoxDecoration(
         color: colors.surfaceElevated,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colors.purple.withValues(alpha: 1)),
+        border: Border.all(color: colors.railborder.withValues(alpha: 1)),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -338,7 +338,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
         decoration: BoxDecoration(
           color: colors.surfaceElevated,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: colors.purple),
+          border: Border.all(color: colors.railborder),
         ),
         child: Row(
           children: [
@@ -368,7 +368,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: isIncome ? colors.successColor : colors.cyan,
+                color: isIncome ? colors.successColor : colors.primary,
               ),
             ),
           ],

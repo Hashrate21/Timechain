@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import 'app_colors.dart';
 import '../../domain/entities/app_settings.dart';
 
@@ -16,10 +17,8 @@ class AppTheme {
         ? AppColors.textSecondaryDark
         : AppColors.textSecondaryLight;
 
-    final inter = GoogleFonts.interTextTheme(base).apply(
-      bodyColor: primary,
-      displayColor: primary,
-    );
+    final inter = GoogleFonts.interTextTheme(base)
+        .apply(bodyColor: primary, displayColor: primary);
 
     return inter.copyWith(
       bodyLarge: inter.bodyLarge?.copyWith(
@@ -64,7 +63,7 @@ class AppTheme {
       scaffoldBackgroundColor: c.background,
       colorScheme: ColorScheme.dark(
         primary: c.primary,
-        secondary: c.purple,
+        secondary: c.railborder,
         surface: c.surface,
         error: c.dangerColor,
       ),
@@ -82,9 +81,7 @@ class AppTheme {
           side: BorderSide(color: c.border, width: 1),
         ),
       ),
-      extensions: [
-        AppColorsExtension(scheme: scheme),
-      ],
+      extensions: [AppColorsExtension(scheme: scheme)],
     );
   }
 
@@ -97,7 +94,7 @@ class AppTheme {
       scaffoldBackgroundColor: c.background,
       colorScheme: ColorScheme.light(
         primary: c.primary,
-        secondary: c.purple,
+        secondary: c.railborder,
         surface: c.surface,
         error: c.dangerColor,
       ),
@@ -115,9 +112,7 @@ class AppTheme {
           side: BorderSide(color: c.border, width: 1),
         ),
       ),
-      extensions: [
-        AppColorsExtension(scheme: scheme),
-      ],
+      extensions: [AppColorsExtension(scheme: scheme)],
     );
   }
 }

@@ -75,10 +75,16 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Projection Only is for planning.',
         'Actuals Only tracks real spending and accounts.',
       ]),
+      _GuideSection('Budget files', [
+        'Each budget is a .db file on your computer.',
+        'Use *Switch to pick from your library folder or recent files.',
+        '*Open a .db from anywhere. Use *Save As to copy the current budget to a new file and switch to it.',
+      ]),
       _GuideSection('Projection timeline', [
         'From/To chips set the range.',
         'Paid and Skipped affect the timeline.',
         'Paid on the timeline is not the same as an actual transaction.',
+        'The running-balance chart uses paid history for the past, today (including overdue unpaid), and unpaid items for the future.',
       ]),
       _GuideSection('Category budgets', [
         'A Set amount for the month overrides the projection total when '
@@ -95,6 +101,11 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Allocate expenses to categories, track balances over time, '
             'then use Analytics and the dashboard to see where money goes.',
       ]),
+      _GuideSection('Actual templates', [
+        'Save common actuals as templates (name, amount, category, account).',
+        'Templates are form presets only — they never post automatically.',
+        'On a wide window, quick-add chips appear in the Transactions side rail.',
+      ]),
       _GuideSection('Transfers', [
         'A transfer moves money between accounts. It is not income and not an expense.',
         'Use Transfer when both sides are accounts you track (e.g. Checking > Savings).',
@@ -105,8 +116,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
             'external savings, and similar items.',
         'Transfer Checking → Untracked lowers Checking only. Transfer Untracked → Checking '
             'raises Checking only. Neither counts as an expense or income.',
-        'Untracked does not appear on the Accounts screen or in net worth. '
-            'Manage externals under Accounts (add, rename, archive, restore).',
+        'Manage external accounts under Accounts (add, rename, archive, restore).',
         'To track a real balance inside the app, add a normal account instead and transfer '
             'between tracked accounts.',
       ]),
@@ -114,6 +124,22 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Set a starting balance when you create an account.',
         'Balances move with actual transactions over time — '
             'bank accounts go up, loans go down.',
+        'On a wide window the side rail shows net worth, range change, top movers, and net transfers for external accounts.',
+      ]),
+      _GuideSection('Side rails', [
+        'When the window is wide enough, a glance panel appears on the right for most screens.',
+        'Rails show context such as next occurrences, top categories, net worth, or external transfer nets.',
+        'Rails do not appear on Analytics, Tools, Settings, or Guide.',
+      ]),
+      _GuideSection('Cost nature (Fixed / Variable)', [
+        'Projected income and expense series can be marked Fixed or Variable.',
+        'This is classification only — it does not change paid, skipped, or balances.',
+        'Show or hide the badges and related analytics in Settings.',
+      ]),
+      _GuideSection('Tools', [
+        'Debt repayment and Savings / growth calculators are what-if tools only.',
+        'They never create transactions, change balances, or write to the budget.',
+        'Presets remember the last successful Calculate for convenience.',
       ]),
       _GuideSection('Import / Export CSV', [
         'On the import screen, data must be shown using comma separated values.',
@@ -135,6 +161,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       ]),
       _GuideSection('Analytics', [
         'Yours to explore — trends, budgets, spending, and allocation visuals.',
+        'Budget Performance Total bar color can be customized via the ⋯ menu.',
       ]),
       _GuideSection('Categories', [
         'See spent or projected amounts against each category this month.',
@@ -150,7 +177,6 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Import and export your data.',
       ]),
     ];
-
     final glossary = <_GlossaryEntry>[
       _GlossaryEntry('Set', [
         'Manual budget amount you enter for a category for a given month.',
@@ -175,6 +201,33 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       ]),
       _GlossaryEntry('Transfer', [
         'Actual movement between accounts (or Untracked). Excluded from income and expense totals.',
+      ]),
+      _GlossaryEntry('Occurrence', [
+        'A single dated instance of a projected series (e.g. one rent payment on a specific day).',
+      ]),
+      _GlossaryEntry('Paid', [
+        'Marks a projected occurrence as handled on the timeline. Does not create an actual transaction.',
+      ]),
+      _GlossaryEntry('Safety buffer', [
+        'Amount held back from projected balance when calculating Safe to spend.',
+      ]),
+      _GlossaryEntry('Fixed / Variable', [
+        'Cost nature on a projected series. Classification only — does not change paid, skipped, or balances.',
+      ]),
+      _GlossaryEntry('Actual template', [
+        'Saved form preset for adding an actual transaction. Never posts automatically.',
+      ]),
+      _GlossaryEntry('Budget file', [
+        'A .db file that holds one complete budget (accounts, categories, projections, actuals, settings).',
+      ]),
+      _GlossaryEntry('Library', [
+        'Folder of budget files you can switch between. Separate from Open / Save As paths.',
+      ]),
+      _GlossaryEntry('Side rail', [
+        'Glance panel that appears on the right when the window is wide. Hidden on Analytics, Tools, Settings, and Guide.',
+      ]),
+      _GlossaryEntry('Starting balance', [
+        'Projection starting balance is used for the timeline. Account starting balances are separate and drive real account balances from actuals.',
       ]),
     ];
 
@@ -298,7 +351,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                           'Privacy',
                           'App structure',
                           'Timechainrecords@protonmail.com',
-                          'Version 0.2.4',
+                          'Version 0.2.5',
                         ]))
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
@@ -313,7 +366,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                     else ...[
                       _Heading('Timechain'),
                       _Para([
-                        'Personal budget app for projections and actuals.',
+                        'Desktop budgeting built around a forward cashflow timeline — projections and actuals, offline.',
                       ]),
                       const SizedBox(height: 8),
                       _Term('Why?', [
@@ -330,7 +383,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                         'All data stays with you on your device.',
                       ]),
                       _Term('App structure', [
-                        'Really two tools in one: a forward-looking projection engine, '
+                        'Two tools in one: a forward-looking projection engine, '
                             'and a past-looking spending analyzer.',
                         'Use Combined mode for the best of both.',
                       ]),
@@ -346,7 +399,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                       GestureDetector(
                         onLongPress: _onVersionLongPress,
                         child: Text(
-                          'Version 0.2.4',
+                          'Version 0.2.5',
                           style: TextStyle(
                             fontSize: 13,
                             color: colors.textSecondary,

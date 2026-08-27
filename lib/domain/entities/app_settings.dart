@@ -21,7 +21,7 @@ enum AppColorScheme {
   neutral,
   sky,
   modern,
-  warcraft,
+  azeroth,
 }
 
 class AppSettings extends Equatable {

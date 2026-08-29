@@ -132,7 +132,15 @@ class CategoriesScreen extends ConsumerWidget {
                               .where((c) => c.isIncome && !c.isTransfer)
                               .toList();
                           final expenseCats = categories
-                              .where((c) => !c.isIncome && !c.isTransfer)
+                              .where(
+                                (c) =>
+                                    !c.isIncome &&
+                                    !c.isTransfer &&
+                                    !c.isSavings,
+                              )
+                              .toList();
+                          final savingsCats = categories
+                              .where((c) => c.isSavings)
                               .toList();
                           final transferCats = categories
                               .where((c) => c.isTransfer)
@@ -149,36 +157,40 @@ class CategoriesScreen extends ConsumerWidget {
                             projectedByCategory: projectedByCategory,
                           );
 
-                          expenseCats.sort((a, b) {
-                            final fa = fillOf(a);
-                            final fb = fillOf(b);
-                            final ea = effOf(a);
-                            final eb = effOf(b);
+                          void sortBudgetCats(List<Category> list) {
+                            list.sort((a, b) {
+                              final fa = fillOf(a);
+                              final fb = fillOf(b);
+                              final ea = effOf(a);
+                              final eb = effOf(b);
 
-                            final aEmpty = fa <= 0 && !ea.hasTarget;
-                            final bEmpty = fb <= 0 && !eb.hasTarget;
-                            if (aEmpty != bEmpty) return aEmpty ? 1 : -1;
+                              final aEmpty = fa <= 0 && !ea.hasTarget;
+                              final bEmpty = fb <= 0 && !eb.hasTarget;
+                              if (aEmpty != bEmpty) return aEmpty ? 1 : -1;
 
-                            if (ea.hasTarget && eb.hasTarget) {
-                              final ra = ea.amount <= 0 ? 0.0 : fa / ea.amount;
-                              final rb = eb.amount <= 0 ? 0.0 : fb / eb.amount;
-                              final byRatio = rb.compareTo(
-                                ra,
-                              ); // higher progress first
-                              if (byRatio != 0) return byRatio;
-                              return eb.amount.compareTo(
-                                ea.amount,
-                              ); // same % → bigger budget first
-                            }
+                              if (ea.hasTarget && eb.hasTarget) {
+                                final ra = ea.amount <= 0
+                                    ? 0.0
+                                    : fa / ea.amount;
+                                final rb = eb.amount <= 0
+                                    ? 0.0
+                                    : fb / eb.amount;
+                                final byRatio = rb.compareTo(ra);
+                                if (byRatio != 0) return byRatio;
+                                return eb.amount.compareTo(ea.amount);
+                              }
 
-                            if (ea.hasTarget != eb.hasTarget) {
-                              return ea.hasTarget ? -1 : 1;
-                            }
+                              if (ea.hasTarget != eb.hasTarget) {
+                                return ea.hasTarget ? -1 : 1;
+                              }
 
-                            return fb.compareTo(
-                              fa,
-                            ); // no targets → higher spend first
-                          });
+                              return fb.compareTo(fa);
+                            });
+                          }
+
+                          sortBudgetCats(expenseCats);
+                          sortBudgetCats(savingsCats);
+
                           return ListView(
                             padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
                             children: [
@@ -211,6 +223,40 @@ class CategoriesScreen extends ConsumerWidget {
                                     manualBudget: budgets[c.id] ?? 0,
                                     useProjectionDefault: useProjectionDefault,
                                     fillIsActual: !usePaidFill,
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                              ],
+                              if (savingsCats.isNotEmpty) ...[
+                                Row(
+                                  children: [
+                                    const _SectionHeader(
+                                      title: 'Savings Categories',
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      appMode == AppMode.projection
+                                          ? 'Funded = items marked Paid this month'
+                                          : 'Funded = actual savings outflows this month',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                ...savingsCats.map(
+                                  (c) => _CategoryCard(
+                                    category: c,
+                                    fillAmount: usePaidFill
+                                        ? (paidProjectedByCategory[c.id] ?? 0)
+                                        : (spentByCategory[c.id] ?? 0),
+                                    projected: projectedByCategory[c.id] ?? 0,
+                                    manualBudget: budgets[c.id] ?? 0,
+                                    useProjectionDefault: useProjectionDefault,
+                                    fillIsActual: !usePaidFill,
+                                    treatOverAsDanger: false,
                                   ),
                                 ),
                                 const SizedBox(height: 24),
@@ -295,6 +341,7 @@ class _CategoryCard extends ConsumerWidget {
   final bool useProjectionDefault;
   final bool fillIsActual;
   final bool showProgress;
+  final bool treatOverAsDanger;
 
   const _CategoryCard({
     required this.category,
@@ -304,6 +351,7 @@ class _CategoryCard extends ConsumerWidget {
     required this.useProjectionDefault,
     this.fillIsActual = true,
     this.showProgress = true,
+    this.treatOverAsDanger = true,
   });
 
   @override
@@ -336,6 +384,7 @@ class _CategoryCard extends ConsumerWidget {
     final hasPlan = showProgress && eff.hasTarget;
     final progress = hasPlan ? (fillAmount / eff.amount).clamp(0.0, 1.5) : 0.0;
     final overPlan = hasPlan && fillAmount > eff.amount;
+    final overWarn = overPlan && treatOverAsDanger;
 
     final sourceShort = switch (eff.source) {
       TargetSource.manual => 'Set',
@@ -397,7 +446,7 @@ class _CategoryCard extends ConsumerWidget {
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
-                                      color: overPlan
+                                      color: overWarn
                                           ? colors.dangerColor
                                           : colors.textPrimary,
                                     ),
@@ -407,7 +456,7 @@ class _CategoryCard extends ConsumerWidget {
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
-                                      color: overPlan
+                                      color: overWarn
                                           ? colors.dangerColor
                                           : colors.textPrimary,
                                     ),
@@ -508,10 +557,10 @@ class _CategoryCard extends ConsumerWidget {
                       widthFactor: progress > 1 ? 1.0 : progress,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: overPlan
+                          color: overWarn
                               ? null
                               : (catColor.isGradient ? null : catColor.start),
-                          gradient: overPlan
+                          gradient: overWarn
                               ? const LinearGradient(
                                   colors: [
                                     Color(0xFFEF4444),

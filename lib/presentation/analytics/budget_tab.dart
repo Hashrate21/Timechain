@@ -34,6 +34,7 @@ class BudgetTab extends ConsumerStatefulWidget {
   // Fixed / variable mix
   final double mixFixed;
   final double mixVariable;
+  final double mixSavings;
   final List<FvMonth> mixHistory;
 
   // Trends (projection mode)
@@ -57,6 +58,7 @@ class BudgetTab extends ConsumerStatefulWidget {
     required this.unbudgeted,
     required this.mixFixed,
     required this.mixVariable,
+    this.mixSavings = 0,
     required this.mixHistory,
     required this.trendMonthLabels,
     required this.topTrends,
@@ -470,6 +472,7 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
             monthLabel: widget.monthLabel,
             mixFixed: widget.mixFixed,
             mixVariable: widget.mixVariable,
+            mixSavings: widget.mixSavings,
             mixHistory: widget.mixHistory,
             money: widget.money,
             money0: widget.money0,
@@ -595,6 +598,7 @@ class _ProjectedExpenseMixCard extends StatelessWidget {
   final String monthLabel;
   final double mixFixed;
   final double mixVariable;
+  final double mixSavings;
   final List<FvMonth> mixHistory;
   final String Function(double) money;
   final String Function(double) money0;
@@ -604,6 +608,7 @@ class _ProjectedExpenseMixCard extends StatelessWidget {
     required this.monthLabel,
     required this.mixFixed,
     required this.mixVariable,
+    required this.mixSavings,
     required this.mixHistory,
     required this.money,
     required this.money0,
@@ -633,7 +638,7 @@ class _ProjectedExpenseMixCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Fixed vs variable · plan only (skipped excluded)',
+            'Fixed vs variable vs savings · plan only (skipped excluded)',
             style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 20),
@@ -643,6 +648,7 @@ class _ProjectedExpenseMixCard extends StatelessWidget {
               final left = FvThisMonthPanel(
                 fixed: mixFixed,
                 variable: mixVariable,
+                savings: mixSavings,
                 money: money,
                 money0: money0,
               );
@@ -673,9 +679,11 @@ class _ProjectedExpenseMixCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              LegendDot(color: colors.primary, label: 'Fixed'),
+              LegendDot(color: colors.compliment1, label: 'Fixed'),
               const SizedBox(width: 16),
-              LegendDot(color: colors.warningColor, label: 'Variable'),
+              LegendDot(color: colors.compliment2, label: 'Variable'),
+              const SizedBox(width: 16),
+              LegendDot(color: colors.compliment3, label: 'Savings'),
             ],
           ),
         ],

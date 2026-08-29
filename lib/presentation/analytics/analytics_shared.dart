@@ -93,12 +93,14 @@ class FvMonth {
   final String label;
   final double fixed;
   final double variable;
-  double get total => fixed + variable;
+  final double savings;
+  double get total => fixed + variable + savings;
 
   const FvMonth({
     required this.label,
     required this.fixed,
     required this.variable,
+    this.savings = 0,
   });
 }
 
@@ -1104,6 +1106,7 @@ class ProjectedActualChart extends StatelessWidget {
 class FvThisMonthPanel extends StatelessWidget {
   final double fixed;
   final double variable;
+  final double savings;
   final String Function(double) money;
   final String Function(double) money0;
 
@@ -1111,6 +1114,7 @@ class FvThisMonthPanel extends StatelessWidget {
     super.key,
     required this.fixed,
     required this.variable,
+    this.savings = 0,
     required this.money,
     required this.money0,
   });
@@ -1118,9 +1122,10 @@ class FvThisMonthPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final total = fixed + variable;
+    final total = fixed + variable + savings;
     final fFrac = total > 0 ? (fixed / total).clamp(0.0, 1.0) : 0.0;
-    final vFrac = (1.0 - fFrac).clamp(0.0, 1.0);
+    final vFrac = total > 0 ? (variable / total).clamp(0.0, 1.0) : 0.0;
+    final sFrac = total > 0 ? (savings / total).clamp(0.0, 1.0) : 0.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1136,7 +1141,7 @@ class FvThisMonthPanel extends StatelessWidget {
         const SizedBox(height: 12),
         if (total <= 0)
           Text(
-            'No projected expenses this month',
+            'No projected outflows this month',
             style: TextStyle(fontSize: 14, color: colors.textSecondary),
           )
         else ...[
@@ -1149,14 +1154,17 @@ class FvThisMonthPanel extends StatelessWidget {
                   if (fFrac > 0)
                     Expanded(
                       flex: (fFrac * 1000).round().clamp(1, 1000),
-                      child: Container(color: colors.primary),
+                      child: Container(color: colors.compliment1),
                     ),
                   if (vFrac > 0)
                     Expanded(
                       flex: (vFrac * 1000).round().clamp(1, 1000),
-                      child: Container(
-                        color: colors.warningColor.withValues(alpha: 0.9),
-                      ),
+                      child: Container(color: colors.compliment2),
+                    ),
+                  if (sFrac > 0)
+                    Expanded(
+                      flex: (sFrac * 1000).round().clamp(1, 1000),
+                      child: Container(color: colors.compliment3),
                     ),
                 ],
               ),
@@ -1164,7 +1172,7 @@ class FvThisMonthPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Fixed ${(fFrac * 100).round()}% · Variable ${(vFrac * 100).round()}%',
+            'Fixed ${(fFrac * 100).round()}% · Variable ${(vFrac * 100).round()}% · Savings ${(sFrac * 100).round()}%',
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
@@ -1174,6 +1182,10 @@ class FvThisMonthPanel extends StatelessWidget {
           ),
           Text(
             'V ${money(variable)}',
+            style: TextStyle(fontSize: 12, color: colors.textSecondary),
+          ),
+          Text(
+            'S ${money(savings)}',
             style: TextStyle(fontSize: 12, color: colors.textSecondary),
           ),
           const SizedBox(height: 4),
@@ -1238,6 +1250,7 @@ class FvHistoryChart extends StatelessWidget {
                       '${m.label}\n'
                       'Fixed ${money0(m.fixed)}\n'
                       'Variable ${money0(m.variable)}\n'
+                      'Savings ${money0(m.savings)}\n'
                       'Total ${money0(m.total)}',
                       const TextStyle(
                         color: Colors.white,
@@ -1317,7 +1330,7 @@ class FvHistoryChart extends StatelessWidget {
                     barRods: [
                       BarChartRodData(
                         toY: months[i].total <= 0 ? 0 : months[i].total,
-                        width: 18,
+                        width: 60,
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(4),
                         ),
@@ -1327,12 +1340,17 @@ class FvHistoryChart extends StatelessWidget {
                                 BarChartRodStackItem(
                                   0,
                                   months[i].fixed,
-                                  colors.primary,
+                                  colors.compliment1,
                                 ),
                                 BarChartRodStackItem(
                                   months[i].fixed,
+                                  months[i].fixed + months[i].variable,
+                                  colors.compliment2,
+                                ),
+                                BarChartRodStackItem(
+                                  months[i].fixed + months[i].variable,
                                   months[i].total,
-                                  colors.warningColor.withValues(alpha: 0.9),
+                                  colors.compliment3,
                                 ),
                               ],
                         color: months[i].total <= 0

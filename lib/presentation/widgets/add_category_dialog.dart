@@ -24,11 +24,14 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
   final _nameController = TextEditingController();
   final _budgetController = TextEditingController();
 
-  bool _isIncome = false;
+  CategoryKind _kind = CategoryKind.expense;
   String _color = '#3B82F6';
   late DateTime _budgetMonth; // first of month
 
   bool get isEditing => widget.existing != null;
+  bool get _isIncome => _kind == CategoryKind.income;
+  bool get _isSavings => _kind == CategoryKind.savings;
+  bool get _showBudget => !_isIncome;
 
   static const _monthNames = [
     'January',
@@ -54,16 +57,25 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
     if (isEditing) {
       final c = widget.existing!;
       _nameController.text = c.name;
-      _isIncome = c.isIncome;
+      _kind = c.kind;
       _color = c.color;
       _loadBudget(c.id);
     }
     if (widget.forceIsIncome != null) {
-      _isIncome = widget.forceIsIncome!;
+      _kind = widget.forceIsIncome!
+          ? CategoryKind.income
+          : CategoryKind.expense;
     }
   }
 
   String get _yearMonth => CategoryBudgetRepository.yearMonthKey(_budgetMonth);
+
+  String _kindLabel(CategoryKind k) => switch (k) {
+    CategoryKind.income => 'Income',
+    CategoryKind.expense => 'Expense',
+    CategoryKind.savings => 'Savings',
+    CategoryKind.transfer => 'Transfer',
+  };
 
   Future<void> _loadBudget(String categoryId) async {
     try {
@@ -115,21 +127,35 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
                   ),
                   const SizedBox(height: 16),
                   if (widget.forceIsIncome == null) ...[
-                    DropdownButtonFormField<bool>(
-                      initialValue: _isIncome,
+                    DropdownButtonFormField<CategoryKind>(
+                      initialValue: _kind,
                       decoration: _inputDecoration('Type', colors),
                       items: const [
-                        DropdownMenuItem(value: false, child: Text('Expense')),
-                        DropdownMenuItem(value: true, child: Text('Income')),
+                        DropdownMenuItem(
+                          value: CategoryKind.expense,
+                          child: Text('Expense'),
+                        ),
+                        DropdownMenuItem(
+                          value: CategoryKind.income,
+                          child: Text('Income'),
+                        ),
+                        DropdownMenuItem(
+                          value: CategoryKind.savings,
+                          child: Text('Savings'),
+                        ),
                       ],
-                      onChanged: (value) {
-                        if (value != null) setState(() => _isIncome = value);
-                      },
+                      onChanged: widget.existing?.isTransfer == true
+                          ? null
+                          : (value) {
+                              if (value != null) {
+                                setState(() => _kind = value);
+                              }
+                            },
                     ),
                     const SizedBox(height: 16),
                   ] else ...[
                     Text(
-                      _isIncome ? 'Type: Income' : 'Type: Expense',
+                      'Type: ${_kindLabel(_kind)}',
                       style: TextStyle(
                         fontSize: 13,
                         color: colors.textSecondary,
@@ -137,7 +163,7 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  if (!_isIncome) ...[
+                  if (_showBudget) ...[
                     Text(
                       'Budget applies to',
                       style: TextStyle(
@@ -202,7 +228,9 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
                         decimal: true,
                       ),
                       decoration: _inputDecoration(
-                        'Monthly Budget (optional)',
+                        _isSavings
+                            ? 'Monthly funding (optional)'
+                            : 'Monthly Budget (optional)',
                         colors,
                       ),
                       validator: (v) {
@@ -226,7 +254,7 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
                   ],
                   const Text(
                     'Color',
-                    style: TextStyle(fontWeight: FontWeight.w500),
+                    style: const TextStyle(fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -346,8 +374,10 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
         name: _nameController.text.trim(),
         color: _color,
         icon: widget.existing!.icon,
-        isIncome: _isIncome,
+        isIncome: _kind == CategoryKind.income,
         isTransfer: widget.existing!.isTransfer,
+        isSavings:
+            _kind == CategoryKind.savings && !widget.existing!.isTransfer,
         sortOrder: widget.existing!.sortOrder,
         createdAt: widget.existing!.createdAt,
       );
@@ -356,20 +386,21 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
       final newCategory = await categoryRepo.create(
         name: _nameController.text.trim(),
         color: _color,
-        isIncome: _isIncome,
+        isIncome: _kind == CategoryKind.income,
+        isSavings: _kind == CategoryKind.savings,
       );
       categoryId = newCategory.id;
     }
 
     final budgetText = _budgetController.text.trim();
-    if (!_isIncome && budgetText.isNotEmpty) {
+    if (_showBudget && budgetText.isNotEmpty) {
       final amount = double.parse(budgetText);
       await budgetRepo.setBudget(
         categoryId: categoryId,
         amount: amount,
         yearMonth: ym,
       );
-    } else if (!_isIncome) {
+    } else if (_showBudget) {
       await budgetRepo.clearBudget(categoryId, yearMonth: ym);
     }
 

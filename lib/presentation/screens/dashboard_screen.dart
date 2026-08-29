@@ -130,6 +130,9 @@ class DashboardScreen extends ConsumerWidget {
     final categoryNames = <String, String>{
       for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.name,
     };
+    final categoryIsSavings = <String, bool>{
+      for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.isSavings,
+    };
 
     final natureByTemplate = <String, CostNature>{
       for (final t in templatesAsync.valueOrNull ?? []) t.id: t.costNature,
@@ -159,9 +162,12 @@ class DashboardScreen extends ConsumerWidget {
 
                   final isPaid = paidIds.contains(occ.id);
                   final nature = _natureFor(natureByTemplate, occ.templateId);
+                  final isSavings = categoryIsSavings[occ.categoryId] == true;
 
                   if (occ.type == TransactionType.income) {
                     projectedIncome += occ.amount;
+                  } else if (isSavings) {
+                    // Outflow still hits projected balance below.
                   } else {
                     projectedExpense += occ.amount;
                     if (nature == CostNature.fixed) {
@@ -195,7 +201,6 @@ class DashboardScreen extends ConsumerWidget {
                   }
                 }
 
-                // Unpaid income (non-skipped) for Remaining
                 double unpaidIncome = 0;
                 for (final occ in occurrences) {
                   if (skippedIds.contains(occ.id)) continue;
@@ -219,8 +224,18 @@ class DashboardScreen extends ConsumerWidget {
                       ..sort((a, b) => a.date.compareTo(b.date));
 
                 final upcomingPreview = upcoming.take(10).toList();
+                final upcomingIncome =
+                    occurrences
+                        .where(
+                          (o) =>
+                              o.type == TransactionType.income &&
+                              !paidIds.contains(o.id) &&
+                              !skippedIds.contains(o.id),
+                        )
+                        .toList()
+                      ..sort((a, b) => a.date.compareTo(b.date));
+                final upcomingIncomePreview = upcomingIncome.take(10).toList();
 
-                // Amount tooltip for Unpaid Expenses
                 final String unpaidValueTooltip;
                 if (upcoming.isEmpty) {
                   unpaidValueTooltip = 'No unpaid expenses in this range.\nSkipped items are excluded.';
@@ -401,7 +416,7 @@ class DashboardScreen extends ConsumerWidget {
                               value: money(projectedExpense),
                               icon: Icons.arrow_downward_rounded,
                               valueColor: colors.dangerColor,
-                              iconTooltip: 'Expenses in the range (including Paid). Skipped excluded.',
+                              iconTooltip: 'Living-cost expenses in the range (including Paid). Savings excluded. Skipped excluded.',
                               fixedAmount: showCostNature
                                   ? projectedExpenseFixed
                                   : null,
@@ -418,8 +433,7 @@ class DashboardScreen extends ConsumerWidget {
                               value: money(unpaidExpense),
                               icon: Icons.pending_actions_rounded,
                               valueColor: colors.warningColor,
-                              iconTooltip:
-                                  'Expenses not marked Paid. Skipped excluded.',
+                              iconTooltip: 'Living-cost expenses not marked Paid. Savings excluded. Skipped excluded.',
                               valueTooltip: unpaidValueTooltip,
                               fixedAmount: showCostNature
                                   ? unpaidExpenseFixed
@@ -440,9 +454,9 @@ class DashboardScreen extends ConsumerWidget {
                                   ? colors.successColor
                                   : colors.dangerColor,
                               iconTooltip:
-                                  'Unpaid income minus unpaid expenses still in this range. '
-                                  'Skipped excluded. Not the same as Safe to Spend '
-                                  '(which also applies starting balance and the safety buffer).',
+                                  'Unpaid income minus unpaid living-cost expenses still in this range. '
+                                  'Savings excluded from this card. Skipped excluded. Not the same as Safe to Spend '
+                                  '(which also applies starting balance, unpaid savings outflows, and the safety buffer).',
                             ),
                           ),
                         ],
@@ -491,7 +505,7 @@ class DashboardScreen extends ConsumerWidget {
                                     color: projectedBalance >= 0
                                         ? colors.primary
                                         : colors.dangerColor,
-                                    tooltip: 'Starting balance + unpaid income − unpaid expenses still ahead in the range.',
+                                    tooltip: 'Starting balance + unpaid income − unpaid expenses and savings still ahead in the range.',
                                   ),
                                 ),
                                 Container(
@@ -545,7 +559,7 @@ class DashboardScreen extends ConsumerWidget {
                                   Row(
                                     children: [
                                       Tooltip(
-                                        message: 'Unpaid expenses in this range, sorted by date. Overdue items are highlighted.',
+                                        message: 'Unpaid expenses and savings in this range, sorted by date. Overdue items are highlighted.',
                                         waitDuration: const Duration(
                                           milliseconds: 500,
                                         ),
@@ -596,6 +610,9 @@ class DashboardScreen extends ConsumerWidget {
                                       final cat =
                                           categoryNames[occ.categoryId] ??
                                           'Unknown';
+                                      final isSavings =
+                                          categoryIsSavings[occ.categoryId] ==
+                                          true;
                                       final nature = _natureFor(
                                         natureByTemplate,
                                         occ.templateId,
@@ -627,7 +644,11 @@ class DashboardScreen extends ConsumerWidget {
                                                     ),
                                                   ),
                                                 ),
-                                                if (showCostNature) ...[
+                                                if (isSavings) ...[
+                                                  const SizedBox(width: 8),
+                                                  const _SavingsBadge(),
+                                                  const SizedBox(width: 8),
+                                                ] else if (showCostNature) ...[
                                                   const SizedBox(width: 8),
                                                   _CostBadge(nature: nature),
                                                   const SizedBox(width: 8),
@@ -684,12 +705,156 @@ class DashboardScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(width: 16),
-                          const Expanded(child: SizedBox()),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: colors.surface,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: colors.border),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Tooltip(
+                                        message: 'Unpaid income in this range, sorted by date. Overdue items are highlighted.',
+                                        waitDuration: const Duration(
+                                          milliseconds: 500,
+                                        ),
+                                        child: const Text(
+                                          'Upcoming Income',
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      if (upcomingIncome.isNotEmpty)
+                                        Text(
+                                          upcomingIncome.length > 10
+                                              ? 'Next 10 of ${upcomingIncome.length}'
+                                              : '${upcomingIncome.length} unpaid',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: colors.textSecondary,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (upcomingIncomePreview.isEmpty)
+                                    Text(
+                                      'No unpaid income in this range.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: colors.textSecondary,
+                                      ),
+                                    )
+                                  else
+                                    ...upcomingIncomePreview.asMap().entries.map((
+                                      entry,
+                                    ) {
+                                      final i = entry.key;
+                                      final occ = entry.value;
+                                      final occDate = DateTime(
+                                        occ.date.year,
+                                        occ.date.month,
+                                        occ.date.day,
+                                      );
+                                      final overdue = occDate.isBefore(
+                                        todayDate,
+                                      );
+                                      final cat =
+                                          categoryNames[occ.categoryId] ??
+                                          'Unknown';
+
+                                      return Column(
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                SizedBox(
+                                                  width: 52,
+                                                  child: Text(
+                                                    _fmtShort(occ.date),
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight: overdue
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w500,
+                                                      color: overdue
+                                                          ? const Color(
+                                                              0xFFF97316,
+                                                            )
+                                                          : colors
+                                                                .textSecondary,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        occ.name,
+                                                        style: const TextStyle(
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        cat,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          color: colors
+                                                              .textSecondary,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '+${money(occ.amount)}',
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: colors.successColor,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          if (i <
+                                              upcomingIncomePreview.length - 1)
+                                            Divider(
+                                              height: 1,
+                                              thickness: 1,
+                                              color: colors.border.withValues(
+                                                alpha: 0.5,
+                                              ),
+                                            ),
+                                        ],
+                                      );
+                                    }),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Totals use this range, paid, and skipped from the Projection timeline.',
+                        'Totals use this range, paid, and skipped from the Projection timeline. Savings leaves the pile but is not living-cost spend.',
                         style: TextStyle(
                           fontSize: 12,
                           color: colors.textSecondary,
@@ -985,6 +1150,37 @@ class _CostBadge extends StatelessWidget {
         decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
         child: Text(
           isFixed ? 'F' : 'V',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: fg,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SavingsBadge extends StatelessWidget {
+  const _SavingsBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final fg = colors.compliment3;
+    return Tooltip(
+      message: 'Savings',
+      waitDuration: const Duration(milliseconds: 500),
+      child: Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: fg.withValues(alpha: 0.15),
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          'S',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,

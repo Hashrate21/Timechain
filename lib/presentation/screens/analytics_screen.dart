@@ -113,28 +113,38 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         });
                       }
 
-                      // ── spent this month ───────────────────────────
-                      final spent = <String, double>{};
-                      for (final t in transactions) {
-                        if (t.type == TransactionType.expense &&
-                            t.date.year == year &&
-                            t.date.month == month) {
-                          spent[t.categoryId] =
-                              (spent[t.categoryId] ?? 0) + t.amount;
-                        }
+                      final categoryMap = {for (final c in categories) c.id: c};
+                      bool isSavingsCat(String id) =>
+                          categoryMap[id]?.isSavings == true;
+                      bool isSpendCat(String id) {
+                        final c = categoryMap[id];
+                        if (c == null) return false;
+                        return !c.isIncome && !c.isTransfer && !c.isSavings;
                       }
 
-                      final categoryMap = {for (final c in categories) c.id: c};
                       CategoryColor catCol(String? raw) => CategoryColor.parse(
                         raw ?? '',
                         fallback: colors.primary,
                       );
 
-                      // ── projected this month + F/V mix ─────────────
+                      // ── spent this month (living cost only) ────────
+                      final spent = <String, double>{};
+                      for (final t in transactions) {
+                        if (t.type == TransactionType.expense &&
+                            t.date.year == year &&
+                            t.date.month == month &&
+                            !isSavingsCat(t.categoryId)) {
+                          spent[t.categoryId] =
+                              (spent[t.categoryId] ?? 0) + t.amount;
+                        }
+                      }
+
+                      // ── projected this month + F/V/S mix ───────────
                       final projectedByCategory = <String, double>{};
                       final projectedPaidByCategory = <String, double>{};
                       double mixFixed = 0;
                       double mixVariable = 0;
+                      double mixSavings = 0;
                       try {
                         final occ = service.expand(
                           templates: templates,
@@ -152,16 +162,23 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                 (projectedPaidByCategory[o.categoryId] ?? 0) +
                                 o.amount;
                           }
-                          final n = _natureFor(natureByTemplate, o.templateId);
-                          if (n == CostNature.fixed) {
-                            mixFixed += o.amount;
+                          if (isSavingsCat(o.categoryId)) {
+                            mixSavings += o.amount;
                           } else {
-                            mixVariable += o.amount;
+                            final n = _natureFor(
+                              natureByTemplate,
+                              o.templateId,
+                            );
+                            if (n == CostNature.fixed) {
+                              mixFixed += o.amount;
+                            } else {
+                              mixVariable += o.amount;
+                            }
                           }
                         }
                       } catch (_) {}
 
-                      // ── last 6 months F/V ──────────────────────────
+                      // ── last 6 months F/V/S ────────────────────────
                       final mixHistory = <FvMonth>[];
                       for (int i = 5; i >= 0; i--) {
                         final monthDate = DateTime(year, month - i, 1);
@@ -177,6 +194,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         );
                         double f = 0;
                         double v = 0;
+                        double s = 0;
                         try {
                           final occ = service.expand(
                             templates: templates,
@@ -186,14 +204,18 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           for (final o in occ) {
                             if (o.type != TransactionType.expense) continue;
                             if (skippedIds.contains(o.id)) continue;
-                            final n = _natureFor(
-                              natureByTemplate,
-                              o.templateId,
-                            );
-                            if (n == CostNature.fixed) {
-                              f += o.amount;
+                            if (isSavingsCat(o.categoryId)) {
+                              s += o.amount;
                             } else {
-                              v += o.amount;
+                              final n = _natureFor(
+                                natureByTemplate,
+                                o.templateId,
+                              );
+                              if (n == CostNature.fixed) {
+                                f += o.amount;
+                              } else {
+                                v += o.amount;
+                              }
                             }
                           }
                         } catch (_) {}
@@ -202,14 +224,17 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                             label: monthDate.month.toString().padLeft(2, '0'),
                             fixed: f,
                             variable: v,
+                            savings: s,
                           ),
                         );
                       }
 
-                      // ── budget segments ────────────────────────────
+                      // ── budget segments (no savings) ───────────────
                       final sourceMap = <String, double>{};
                       for (final cat in categories) {
-                        if (cat.isIncome || cat.isTransfer) continue;
+                        if (cat.isIncome || cat.isTransfer || cat.isSavings) {
+                          continue;
+                        }
                         final eff = effectiveTarget(
                           categoryId: cat.id,
                           useProjectionAsDefault: useProjectionDefault,
@@ -259,6 +284,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       final txCountByCat = <String, int>{};
                       for (final t in transactions) {
                         if (t.type != TransactionType.expense) continue;
+                        if (isSavingsCat(t.categoryId)) continue;
                         if (t.date.year != year || t.date.month != month) {
                           continue;
                         }
@@ -357,7 +383,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       // ── budget performance rows ────────────────────
                       final budgetRows = <BudgetRow>[];
                       for (final cat in categories) {
-                        if (cat.isIncome || cat.isTransfer) continue;
+                        if (cat.isIncome || cat.isTransfer || cat.isSavings) {
+                          continue;
+                        }
                         final eff = effectiveTarget(
                           categoryId: cat.id,
                           useProjectionAsDefault: useProjectionDefault,
@@ -392,6 +420,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       if (!usePaidFill) {
                         for (final e in spent.entries) {
                           if (e.value <= 0) continue;
+                          if (!isSpendCat(e.key)) continue;
                           final eff = effectiveTarget(
                             categoryId: e.key,
                             useProjectionAsDefault: useProjectionDefault,
@@ -419,9 +448,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       final combinedRows = <CombinedRow>[];
                       for (final id in combinedIds) {
                         final cat = categoryMap[id];
-                        if (cat == null || cat.isIncome || cat.isTransfer) {
-                          continue;
-                        }
+                        if (cat == null || !isSpendCat(id)) continue;
                         final cc = catCol(cat.color);
                         final eff = effectiveTarget(
                           categoryId: id,
@@ -459,6 +486,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         double actual = 0;
                         for (final t in transactions) {
                           if (t.type == TransactionType.expense &&
+                              !isSavingsCat(t.categoryId) &&
                               !t.date.isBefore(start) &&
                               !t.date.isAfter(end)) {
                             actual += t.amount;
@@ -474,6 +502,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           for (final o in occ) {
                             if (o.type == TransactionType.expense) {
                               if (skippedIds.contains(o.id)) continue;
+                              if (isSavingsCat(o.categoryId)) continue;
                               projected += o.amount;
                             }
                           }
@@ -523,6 +552,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                 continue;
                               }
                               if (skippedIds.contains(o.id)) continue;
+                              if (isSavingsCat(o.categoryId)) continue;
                               monthProjected[o.categoryId] =
                                   (monthProjected[o.categoryId] ?? 0) +
                                   o.amount;
@@ -533,7 +563,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                     .valueOrNull ??
                                 <String, double>{};
                             for (final cat in categories) {
-                              if (cat.isIncome || cat.isTransfer) continue;
+                              if (cat.isIncome ||
+                                  cat.isTransfer ||
+                                  cat.isSavings) {
+                                continue;
+                              }
                               final eff = effectiveTarget(
                                 categoryId: cat.id,
                                 useProjectionAsDefault: useProjectionDefault,
@@ -552,6 +586,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         } else {
                           for (final t in transactions) {
                             if (t.type == TransactionType.expense &&
+                                !isSavingsCat(t.categoryId) &&
                                 t.date.year == monthDate.year &&
                                 t.date.month == monthDate.month) {
                               perCategoryMonthly.putIfAbsent(
@@ -596,7 +631,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         month: month,
                       );
 
-                      // ── UI chrome + tabs ───────────────────────────
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -712,6 +746,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               unbudgeted: unbudgeted,
                               mixFixed: mixFixed,
                               mixVariable: mixVariable,
+                              mixSavings: mixSavings,
                               mixHistory: mixHistory,
                               trendMonthLabels: trendMonthLabels,
                               topTrends: topTrends,

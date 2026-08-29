@@ -7,13 +7,22 @@ import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
 
-class ProjectedSeriesSidePanel extends ConsumerWidget {
-  final TransactionType type;
+enum _RailFilter { all, income, expense, savings }
 
-  const ProjectedSeriesSidePanel({super.key, required this.type});
+class ProjectedSeriesSidePanel extends ConsumerStatefulWidget {
+  const ProjectedSeriesSidePanel({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProjectedSeriesSidePanel> createState() =>
+      _ProjectedSeriesSidePanelState();
+}
+
+class _ProjectedSeriesSidePanelState
+    extends ConsumerState<ProjectedSeriesSidePanel> {
+  _RailFilter _filter = _RailFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final settings =
         ref.watch(settingsProvider).valueOrNull ?? const AppSettings();
@@ -26,24 +35,72 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
     final skippedIds =
         ref.watch(skippedOccurrenceIdsProvider).valueOrNull ?? <String>{};
     final showCostNature = settings.showCostNature;
-
-    final isIncome = type == TransactionType.income;
-    final title = isIncome ? 'Incomes' : 'Expenses';
+    final categoryIsSavings = <String, bool>{
+      for (final c in ref.watch(categoriesProvider).valueOrNull ?? [])
+        c.id: c.isSavings,
+    };
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 28, 24, 16),
       child: templatesAsync.when(
         data: (allTemplates) {
-          final templates = allTemplates.where((t) => t.type == type).toList()
-            ..sort(
-              (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-            );
+          final incomes =
+              allTemplates
+                  .where((t) => t.type == TransactionType.income)
+                  .toList()
+                ..sort(
+                  (a, b) =>
+                      a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+                );
+          final living =
+              allTemplates
+                  .where(
+                    (t) =>
+                        t.type == TransactionType.expense &&
+                        categoryIsSavings[t.categoryId] != true,
+                  )
+                  .toList()
+                ..sort(
+                  (a, b) =>
+                      a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+                );
+          final savings =
+              allTemplates
+                  .where((t) => categoryIsSavings[t.categoryId] == true)
+                  .toList()
+                ..sort(
+                  (a, b) =>
+                      a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+                );
 
-          final fixed = templates
-              .where((t) => t.costNature == CostNature.fixed)
+          final showIncome =
+              _filter == _RailFilter.all || _filter == _RailFilter.income;
+          final showExpense =
+              _filter == _RailFilter.all || _filter == _RailFilter.expense;
+          final showSavings =
+              _filter == _RailFilter.all || _filter == _RailFilter.savings;
+
+          final series = <ProjectedTransaction>[
+            if (showIncome) ...incomes,
+            if (showExpense) ...living,
+            if (showSavings) ...savings,
+          ];
+
+          final fixed = series
+              .where(
+                (t) =>
+                    t.costNature == CostNature.fixed &&
+                    categoryIsSavings[t.categoryId] != true &&
+                    t.type != TransactionType.income,
+              )
               .toList();
-          final variable = templates
-              .where((t) => t.costNature == CostNature.variable)
+          final variable = series
+              .where(
+                (t) =>
+                    t.costNature == CostNature.variable &&
+                    categoryIsSavings[t.categoryId] != true &&
+                    t.type != TransactionType.income,
+              )
               .toList();
 
           final now = DateTime.now();
@@ -51,7 +108,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
           final farEnd = DateTime(now.year, now.month + 12, now.day);
 
           final expanded = service.expand(
-            templates: templates,
+            templates: series,
             start: today,
             end: farEnd,
           );
@@ -75,7 +132,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    'Plan',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -83,7 +140,18 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
                       color: colors.siderail,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _chip('All', _RailFilter.all, colors),
+                      _chip('Income', _RailFilter.income, colors),
+                      _chip('Expense', _RailFilter.expense, colors),
+                      _chip('Savings', _RailFilter.savings, colors),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   Text(
                     'Series',
                     style: TextStyle(
@@ -93,34 +161,81 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _seriesColumn(
-                          colors: colors,
-                          money: money,
-                          label: 'Fixed',
-                          items: fixed,
-                          showNature: showCostNature,
-                          isFixedColumn: true,
-                          isIncome: isIncome,
-                        ),
+                  if (showIncome && incomes.isNotEmpty) ...[
+                    Text(
+                      'Income',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textSecondary,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _seriesColumn(
-                          colors: colors,
-                          money: money,
-                          label: 'Variable',
-                          items: variable,
-                          showNature: showCostNature,
-                          isFixedColumn: false,
-                          isIncome: isIncome,
-                        ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final t in incomes)
+                      _seriesChip(
+                        colors: colors,
+                        money: money,
+                        name: t.name,
+                        amount: t.amount,
+                        showNature: false,
+                        isFixed: true,
+                        isIncome: true,
+                        isSavings: false,
                       ),
-                    ],
-                  ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (showExpense && (fixed.isNotEmpty || variable.isNotEmpty))
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _seriesColumn(
+                            colors: colors,
+                            money: money,
+                            label: 'Fixed',
+                            items: fixed,
+                            showNature: showCostNature,
+                            isFixedColumn: true,
+                            isIncome: false,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _seriesColumn(
+                            colors: colors,
+                            money: money,
+                            label: 'Variable',
+                            items: variable,
+                            showNature: showCostNature,
+                            isFixedColumn: false,
+                            isIncome: false,
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (showSavings && savings.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Savings',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final t in savings)
+                      _seriesChip(
+                        colors: colors,
+                        money: money,
+                        name: t.name,
+                        amount: t.amount,
+                        showNature: true,
+                        isFixed: false,
+                        isIncome: false,
+                        isSavings: true,
+                      ),
+                  ],
                   const SizedBox(height: 16),
                   Divider(height: 2, color: colors.border),
                   const SizedBox(height: 14),
@@ -150,8 +265,9 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
                         name: o.name,
                         amount: o.amount,
                         date: o.date,
-                        isIncome: isIncome,
+                        isIncome: o.type == TransactionType.income,
                         isPaid: paidIds.contains(o.id),
+                        isSavings: categoryIsSavings[o.categoryId] == true,
                       ),
                 ],
               ),
@@ -160,6 +276,27 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
+      ),
+    );
+  }
+
+  Widget _chip(String label, _RailFilter value, AppColors colors) {
+    final selected = _filter == value;
+    return FilterChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => setState(() => _filter = value),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      backgroundColor: colors.surfaceElevated,
+      selectedColor: colors.primary.withValues(alpha: 0.2),
+      checkmarkColor: colors.primary,
+      side: BorderSide(color: selected ? colors.primary : colors.border),
+      labelStyle: TextStyle(
+        fontSize: 11,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       ),
     );
   }
@@ -197,6 +334,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
               showNature: showNature,
               isFixed: isFixedColumn,
               isIncome: isIncome,
+              isSavings: false,
             ),
       ],
     );
@@ -210,11 +348,19 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
     required bool showNature,
     required bool isFixed,
     required bool isIncome,
+    required bool isSavings,
   }) {
-    final badgeBg = isFixed
+    final badgeBg = isSavings
+        ? colors.compliment3.withValues(alpha: 0.15)
+        : isFixed
         ? colors.compliment1.withValues(alpha: 0.1)
         : colors.compliment2.withValues(alpha: 0.1);
-    final badgeFg = isFixed ? colors.compliment1 : colors.compliment2;
+    final badgeFg = isSavings
+        ? colors.compliment3
+        : isFixed
+        ? colors.compliment1
+        : colors.compliment2;
+    final badgeLetter = isSavings ? 'S' : (isFixed ? 'F' : 'V');
 
     final nameStyle = const TextStyle(
       fontSize: 13,
@@ -238,7 +384,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          const badgeSlot = 26.0; // 20 + gap
+          const badgeSlot = 26.0;
           final badgeW = showNature ? badgeSlot : 0.0;
           const gap = 8.0;
 
@@ -268,7 +414,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
                     shape: BoxShape.circle,
                   ),
                   child: Text(
-                    isFixed ? 'F' : 'V',
+                    badgeLetter,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -279,7 +425,6 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
               : null;
 
           if (fitsOneLine) {
-            // Car Insurance                $97.93
             return Row(
               children: [
                 if (badge != null) ...[badge, const SizedBox(width: 6)],
@@ -297,8 +442,6 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
             );
           }
 
-          // Car Insurance
-          // $97.93
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -325,6 +468,7 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
     required DateTime date,
     required bool isIncome,
     required bool isPaid,
+    required bool isSavings,
   }) {
     final d =
         '${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
@@ -362,6 +506,26 @@ class ProjectedSeriesSidePanel extends ConsumerWidget {
                 ),
               ),
             ),
+            if (isSavings) ...[
+              const SizedBox(width: 6),
+              Container(
+                width: 16,
+                height: 16,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.compliment3.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  'S',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: colors.compliment3,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(width: 8),
             Text(
               money(amount),

@@ -13,6 +13,7 @@ class AppColors {
   final Color yellow;
   final Color compliment1;
   final Color compliment2;
+  final Color compliment3;
   final Color siderail;
   final Color successColor;
   final Color dangerColor;
@@ -31,6 +32,7 @@ class AppColors {
     required this.yellow,
     required this.compliment1,
     required this.compliment2,
+    required this.compliment3,
     required this.siderail,
     required this.successColor,
     required this.dangerColor,
@@ -121,8 +123,9 @@ class AppColors {
     cyan: Color(0xFF06B6D4),
     railborder: Color.fromARGB(255, 57, 62, 78),
     yellow: Color(0xFFEDB926),
-    compliment1: Color.fromARGB(211, 40, 141, 209),
-    compliment2: Color(0xFFC69B6D),
+    compliment1: Color.fromARGB(211, 40, 141, 209), // fixed
+    compliment2: Color(0xFFC69B6D), // variable
+    compliment3: Color.fromARGB(255, 214, 93, 93), // savings
     siderail: Color(0xFF06B6D4),
     successColor: Color(0xFF10B981),
     dangerColor: Color(0xFFEF4444),
@@ -142,6 +145,7 @@ class AppColors {
     yellow: Color.fromARGB(255, 164, 33, 216),
     compliment1: Color.fromARGB(255, 64, 102, 207),
     compliment2: Color.fromARGB(255, 224, 86, 171),
+    compliment3: Color.fromARGB(255, 21, 187, 132),
     siderail: Color(0xFF3B82F6),
     successColor: Color(0xFF10B981),
     dangerColor: Color(0xFFEF4444),
@@ -162,6 +166,7 @@ class AppColors {
     yellow: Color(0xFFEDB926),
     compliment1: Color.fromARGB(255, 183, 18, 248),
     compliment2: Color.fromARGB(255, 85, 255, 108),
+    compliment3: Color.fromARGB(255, 34, 218, 224),
     siderail: Color.fromARGB(255, 34, 218, 224),
     successColor: Color(0xFF39FF14),
     dangerColor: Color(0xFFFF2E63),
@@ -181,6 +186,7 @@ class AppColors {
     yellow: Color.fromARGB(255, 126, 14, 231),
     compliment1: Color.fromRGBO(185, 9, 162, 1),
     compliment2: Color.fromARGB(255, 12, 159, 245),
+    compliment3: Color.fromARGB(255, 83, 207, 58),
     siderail: Color(0xFFE91E8C),
     successColor: Color(0xFF00C853),
     dangerColor: Color(0xFFD50000),
@@ -201,6 +207,7 @@ class AppColors {
     yellow: Color.fromARGB(255, 38, 91, 237),
     compliment1: Color.fromARGB(255, 44, 127, 250),
     compliment2: Color.fromARGB(255, 218, 221, 35),
+    compliment3: Color.fromARGB(255, 214, 93, 93),
     siderail: Color(0xFFFACC15),
     successColor: Color(0xFF22C55E),
     dangerColor: Color(0xFFEF4444),
@@ -220,6 +227,7 @@ class AppColors {
     yellow: Color.fromARGB(255, 0, 0, 0),
     compliment1: Color.fromARGB(255, 43, 43, 43),
     compliment2: Color(0xFF910AEB),
+    compliment3: Color.fromARGB(255, 214, 93, 93),
     siderail: Color.fromARGB(255, 223, 131, 19),
     successColor: Color(0xFF16A34A),
     dangerColor: Color(0xFFDC2626),
@@ -239,6 +247,7 @@ class AppColors {
     yellow: Color.fromARGB(255, 224, 224, 224),
     compliment1: Color.fromARGB(213, 223, 223, 223),
     compliment2: Color.fromARGB(255, 153, 153, 153),
+    compliment3: Color.fromARGB(255, 255, 255, 255),
     siderail: Color(0xFFA3A3A3),
     successColor: Color(0xFF22C55E), // keep readable utilities
     dangerColor: Color(0xFFEF4444),
@@ -263,6 +272,7 @@ class AppColors {
     yellow: Color.fromARGB(255, 0, 0, 0),
     compliment1: Color.fromARGB(255, 25, 25, 25),
     compliment2: Color.fromARGB(255, 133, 133, 133),
+    compliment3: Color.fromARGB(255, 59, 59, 59),
     siderail: Color(0xFF525252),
     successColor: Color(0xFF16A34A),
     dangerColor: Color(0xFFDC2626),
@@ -284,6 +294,7 @@ class AppColors {
     // F/V bars (fixed / variable)
     compliment1: Color.fromARGB(255, 79, 147, 231), // fixed — sky blue
     compliment2: Color.fromARGB(255, 135, 96, 250), // variable — soft violet
+    compliment3: Color.fromARGB(255, 205, 67, 218),
     siderail: Color.fromARGB(255, 219, 97, 154),
     successColor: Color(0xFF34D399),
     dangerColor: Color(0xFFF87171),
@@ -305,6 +316,7 @@ class AppColors {
     // F/V bars
     compliment1: Color(0xFF3B82F6), // fixed — primary blue
     compliment2: Color.fromARGB(255, 117, 76, 212), // variable — violet
+    compliment3: Color.fromARGB(255, 194, 47, 194),
     siderail: Color.fromARGB(255, 13, 105, 241),
     successColor: Color(0xFF059669),
     dangerColor: Color(0xFFDC2626),
@@ -325,6 +337,7 @@ class AppColors {
     // F / V
     compliment1: Color(0xFF569CD6), // fixed bar
     compliment2: Color.fromARGB(204, 190, 190, 190), // variable bar
+    compliment3: Color.fromARGB(255, 187, 119, 181),
     siderail: Color(0xFFc586c0), // Header text
     successColor: Color(0xFF4ADE80),
     dangerColor: Color(0xFFF87171),
@@ -350,6 +363,7 @@ class AppColors {
     // F / V
     compliment1: Color.fromARGB(255, 53, 53, 53), // fixed
     compliment2: Color.fromARGB(255, 165, 49, 84), // variable — teal
+    compliment3: Color(0xFF569CD6),
     siderail: Color.fromARGB(255, 29, 29, 29),
     successColor: Color(0xFF16A34A),
     dangerColor: Color(0xFFDC2626),
@@ -371,6 +385,7 @@ class AppColors {
     // F / V — two other classes
     compliment1: Color(0xFFAAD372), // Hunter (fixed)
     compliment2: Color(0xFF0070DD), // Paladin (variable)
+    compliment3: Color.fromARGB(255, 214, 93, 93),
     siderail: Color(0xFF3FC7EB),
     successColor: Color(0xFF00FF98), // Monk
     dangerColor: Color(0xFFC41E3A), // Death Knight
@@ -391,6 +406,7 @@ class AppColors {
     yellow: Color(0xFFC4A800), // Rogue (deepened for light bg)
     compliment1: Color(0xFF8788EE), // Hunter (deepened)
     compliment2: Color(0xFF3FC7EB), // Paladin (deepened)
+    compliment3: Color.fromARGB(255, 214, 93, 93),
     siderail: Color(0xFFA330C9),
     successColor: Color(0xFF33937F), // Monk-ish (readable)
     dangerColor: Color(0xFFC41E3A), // Death Knight

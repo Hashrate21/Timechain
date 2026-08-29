@@ -22,9 +22,9 @@ class ActualTransactionsScreen extends ConsumerStatefulWidget {
 class _ActualTransactionsScreenState
     extends ConsumerState<ActualTransactionsScreen> {
   String _query = '';
-  String? _selectedCategoryId;
   String? _selectedAccountId;
   TransactionType? _typeFilter;
+  bool _savingsFilter = false;
 
   @override
   Widget build(BuildContext context) {
@@ -32,13 +32,21 @@ class _ActualTransactionsScreenState
     final transactionsAsync = ref.watch(actualTransactionsProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
     final accountsAsync = ref.watch(accountsProvider);
+    final selectedCategoryId = ref.watch(transactionsCategoryFilterProvider);
 
     final categoryNames = <String, String>{
       for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.name,
     };
+    final categoryIsSavings = <String, bool>{
+      for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.isSavings,
+    };
     final accountNames = <String, String>{
       for (final a in accountsAsync.valueOrNull ?? []) a.id: a.name,
     };
+
+    void setCategoryFilter(String? id) {
+      ref.read(transactionsCategoryFilterProvider.notifier).state = id;
+    }
 
     return Column(
       children: [
@@ -66,10 +74,10 @@ class _ActualTransactionsScreenState
                   ),
                 ),
               ),
-              if (_selectedCategoryId != null) ...[
+              if (selectedCategoryId != null) ...[
                 const SizedBox(width: 8),
                 TextButton.icon(
-                  onPressed: () => setState(() => _selectedCategoryId = null),
+                  onPressed: () => setCategoryFilter(null),
                   icon: const Icon(Icons.filter_alt_off, size: 18),
                   label: const Text('Clear category'),
                 ),
@@ -107,8 +115,6 @@ class _ActualTransactionsScreenState
             ],
           ),
         ),
-
-        // Type filters
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 0, 32, 8),
           child: Align(
@@ -121,7 +127,10 @@ class _ActualTransactionsScreenState
                     tooltip: 'All types',
                     icon: Icons.filter_alt_off_rounded,
                     selected: _typeFilter == null,
-                    onTap: () => setState(() => _typeFilter = null),
+                    onTap: () => setState(() {
+                      _typeFilter = null;
+                      _savingsFilter = false;
+                    }),
                   ),
                   const SizedBox(width: 8),
                   _IconFilterChip(
@@ -129,33 +138,50 @@ class _ActualTransactionsScreenState
                     icon: Icons.arrow_upward_rounded,
                     selected: _typeFilter == TransactionType.income,
                     iconColor: colors.successColor,
-                    onTap: () =>
-                        setState(() => _typeFilter = TransactionType.income),
+                    onTap: () => setState(() {
+                      _typeFilter = TransactionType.income;
+                      _savingsFilter = false;
+                    }),
                   ),
                   const SizedBox(width: 8),
                   _IconFilterChip(
                     tooltip: 'Expense',
                     icon: Icons.arrow_downward_rounded,
-                    selected: _typeFilter == TransactionType.expense,
+                    selected:
+                        _typeFilter == TransactionType.expense &&
+                        !_savingsFilter,
                     iconColor: colors.dangerColor,
-                    onTap: () =>
-                        setState(() => _typeFilter = TransactionType.expense),
+                    onTap: () => setState(() {
+                      _typeFilter = TransactionType.expense;
+                      _savingsFilter = false;
+                    }),
                   ),
                   const SizedBox(width: 8),
                   _IconFilterChip(
                     tooltip: 'Transfer',
                     icon: Icons.swap_horiz_rounded,
                     selected: _typeFilter == TransactionType.transfer,
-                    onTap: () =>
-                        setState(() => _typeFilter = TransactionType.transfer),
+                    onTap: () => setState(() {
+                      _typeFilter = TransactionType.transfer;
+                      _savingsFilter = false;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
+                  _IconFilterChip(
+                    tooltip: 'Savings',
+                    icon: Icons.savings_outlined,
+                    selected: _savingsFilter,
+                    iconColor: colors.compliment3,
+                    onTap: () => setState(() {
+                      _savingsFilter = !_savingsFilter;
+                      _typeFilter = null;
+                    }),
                   ),
                 ],
               ),
             ),
           ),
         ),
-
-        // Account filters
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 0, 32, 12),
           child: accountsAsync.when(
@@ -197,8 +223,6 @@ class _ActualTransactionsScreenState
             error: (_, _) => const SizedBox.shrink(),
           ),
         ),
-
-        // Header
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Container(
@@ -263,11 +287,11 @@ class _ActualTransactionsScreenState
                     .where((r) => r.searchText.contains(_query))
                     .toList();
               }
-              if (_selectedCategoryId != null) {
+              if (selectedCategoryId != null) {
                 filtered = filtered
                     .where(
                       (r) =>
-                          !r.isTransfer && r.categoryId == _selectedCategoryId,
+                          !r.isTransfer && r.categoryId == selectedCategoryId,
                     )
                     .toList();
               }
@@ -280,7 +304,23 @@ class _ActualTransactionsScreenState
                   return r.accountId == _selectedAccountId;
                 }).toList();
               }
-              if (_typeFilter != null) {
+              if (_savingsFilter) {
+                filtered = filtered
+                    .where(
+                      (r) =>
+                          !r.isTransfer &&
+                          categoryIsSavings[r.categoryId] == true,
+                    )
+                    .toList();
+              } else if (_typeFilter == TransactionType.expense) {
+                filtered = filtered
+                    .where(
+                      (r) =>
+                          r.type == TransactionType.expense &&
+                          categoryIsSavings[r.categoryId] != true,
+                    )
+                    .toList();
+              } else if (_typeFilter != null) {
                 filtered = filtered
                     .where((r) => r.type == _typeFilter)
                     .toList();
@@ -288,10 +328,10 @@ class _ActualTransactionsScreenState
 
               final noFilters =
                   _query.isEmpty &&
-                  _selectedCategoryId == null &&
+                  selectedCategoryId == null &&
                   _selectedAccountId == null &&
-                  _typeFilter == null;
-
+                  _typeFilter == null &&
+                  !_savingsFilter;
               if (filtered.isEmpty) {
                 return Center(
                   child: Text(
@@ -312,14 +352,11 @@ class _ActualTransactionsScreenState
                     categoryName: row.isTransfer
                         ? 'Transfer'
                         : (categoryNames[row.categoryId] ?? 'Unknown'),
-                    selectedCategoryId: _selectedCategoryId,
+                    isSavings: categoryIsSavings[row.categoryId] == true,
+                    selectedCategoryId: selectedCategoryId,
                     selectedAccountId: _selectedAccountId,
                     onCategoryTap: (id) {
-                      setState(() {
-                        _selectedCategoryId = _selectedCategoryId == id
-                            ? null
-                            : id;
-                      });
+                      setCategoryFilter(selectedCategoryId == id ? null : id);
                     },
                     onAccountTap: (id) {
                       if (id == null) return;
@@ -328,6 +365,15 @@ class _ActualTransactionsScreenState
                             ? null
                             : id;
                       });
+                    },
+                    onTransferTap: () {
+                      setState(() {
+                        _savingsFilter = false;
+                        _typeFilter = _typeFilter == TransactionType.transfer
+                            ? null
+                            : TransactionType.transfer;
+                      });
+                      setCategoryFilter(null);
                     },
                   );
                 },
@@ -526,14 +572,18 @@ class _TransactionRowCard extends ConsumerWidget {
   final String? selectedAccountId;
   final ValueChanged<String> onCategoryTap;
   final ValueChanged<String?> onAccountTap;
+  final VoidCallback onTransferTap;
+  final bool isSavings;
 
   const _TransactionRowCard({
     required this.row,
     required this.categoryName,
+    required this.isSavings,
     required this.selectedCategoryId,
     required this.selectedAccountId,
     required this.onCategoryTap,
     required this.onAccountTap,
+    required this.onTransferTap,
   });
 
   @override
@@ -643,12 +693,27 @@ class _TransactionRowCard extends ConsumerWidget {
             SizedBox(
               width: 110,
               child: isTransfer
-                  ? Text(
-                      'Transfer',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: colors.textSecondary,
+                  ? InkWell(
+                      onTap: onTransferTap,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4,
+                          horizontal: 4,
+                        ),
+                        child: Text(
+                          'Transfer',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight:
+                                row.type == TransactionType.transfer &&
+                                    selectedCategoryId == null
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: colors.textSecondary,
+                          ),
+                        ),
                       ),
                     )
                   : InkWell(
@@ -659,20 +724,50 @@ class _TransactionRowCard extends ConsumerWidget {
                           vertical: 4,
                           horizontal: 4,
                         ),
-                        child: Text(
-                          categoryName,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: selectedCategoryId == row.categoryId
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: colors.primary,
-                          ),
+                        child: Row(
+                          children: [
+                            if (isSavings) ...[
+                              Container(
+                                width: 16,
+                                height: 16,
+                                alignment: Alignment.center,
+                                margin: const EdgeInsets.only(right: 4),
+                                decoration: BoxDecoration(
+                                  color: colors.compliment3.withValues(
+                                    alpha: 0.15,
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  'S',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: colors.compliment3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            Flexible(
+                              child: Text(
+                                categoryName,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight:
+                                      selectedCategoryId == row.categoryId
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: colors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
             ),
+
             SizedBox(
               width: 110,
               child: Text(

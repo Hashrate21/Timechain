@@ -26,6 +26,8 @@ class AddActualTransactionDialog extends ConsumerStatefulWidget {
       _AddActualTransactionDialogState();
 }
 
+enum _EntryKind { expense, income, transfer, savings }
+
 class _AddActualTransactionDialogState
     extends ConsumerState<AddActualTransactionDialog> {
   final _formKey = GlobalKey<FormState>();
@@ -40,9 +42,17 @@ class _AddActualTransactionDialogState
   String? _toAccountId;
   String? _editPairId;
   String? _appliedTemplateId;
+  bool _isSavingsOutflow = false;
 
   bool get isEditing => widget.existing != null;
   bool get isTransfer => _type == TransactionType.transfer;
+
+  _EntryKind get _kind {
+    if (isTransfer) return _EntryKind.transfer;
+    if (_type == TransactionType.income) return _EntryKind.income;
+    if (_isSavingsOutflow) return _EntryKind.savings;
+    return _EntryKind.expense;
+  }
 
   static const _fieldGap = 16.0;
   static const _labelGap = 6.0;
@@ -122,9 +132,18 @@ class _AddActualTransactionDialogState
   }
 
   void _applyTemplate(ActualTemplate t) {
+    final cats = ref.read(categoriesProvider).valueOrNull ?? [];
+    var savings = false;
+    for (final c in cats) {
+      if (c.id == t.categoryId) {
+        savings = c.isSavings;
+        break;
+      }
+    }
     setState(() {
       _appliedTemplateId = t.id;
       _type = t.type;
+      _isSavingsOutflow = t.type == TransactionType.expense && savings;
       _nameController.text = t.description;
       _amountController.text = t.amount.toStringAsFixed(2);
       _selectedAccountId = t.accountId;
@@ -261,8 +280,14 @@ class _AddActualTransactionDialogState
                 children: [
                   Text(
                     isEditing
-                        ? (isTransfer ? 'Edit Transfer' : 'Edit Transaction')
-                        : 'Add Actual Transaction',
+                        ? (isTransfer
+                              ? 'Edit Transfer'
+                              : (_isSavingsOutflow
+                                    ? 'Edit Savings'
+                                    : 'Edit Transaction'))
+                        : (_isSavingsOutflow
+                              ? 'Add Savings'
+                              : 'Add Actual Transaction'),
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -334,54 +359,80 @@ class _AddActualTransactionDialogState
                       loading: () => const SizedBox.shrink(),
                       error: (_, __) => const SizedBox.shrink(),
                     ),
-
-                  DropdownButtonFormField<TransactionType>(
-                    value: _type,
+                  DropdownButtonFormField<_EntryKind>(
+                    key: ValueKey(_kind),
+                    initialValue: _kind,
                     decoration: _inputDecoration('Type', colors),
                     items: [
                       if (!isTransfer || !isEditing) ...[
                         const DropdownMenuItem(
-                          value: TransactionType.expense,
+                          value: _EntryKind.expense,
                           child: Text('Expense'),
                         ),
                         const DropdownMenuItem(
-                          value: TransactionType.income,
+                          value: _EntryKind.income,
                           child: Text('Income'),
+                        ),
+                        const DropdownMenuItem(
+                          value: _EntryKind.savings,
+                          child: Text('Savings'),
                         ),
                       ],
                       if (!isEditing || isTransfer)
                         const DropdownMenuItem(
-                          value: TransactionType.transfer,
+                          value: _EntryKind.transfer,
                           child: Text('Transfer'),
                         ),
                     ],
                     onChanged: isEditing
                         ? null
-                        : (value) {
-                            if (value != null) {
-                              setState(() {
-                                _type = value;
-                                _appliedTemplateId = null;
-                                _selectedCategoryId = null;
-                                if (value != TransactionType.transfer) {
-                                  final accounts =
-                                      ref.read(accountsProvider).valueOrNull ??
-                                      <Account>[];
-                                  if (_isUntrackedId(
-                                    accounts,
-                                    _selectedAccountId,
-                                  )) {
-                                    _selectedAccountId = null;
-                                  }
-                                  _fromAccountId = null;
-                                  _toAccountId = null;
+                        : (k) {
+                            if (k == null) return;
+                            setState(() {
+                              _appliedTemplateId = null;
+                              _selectedCategoryId = null;
+                              switch (k) {
+                                case _EntryKind.transfer:
+                                  _type = TransactionType.transfer;
+                                  _isSavingsOutflow = false;
+                                case _EntryKind.income:
+                                  _type = TransactionType.income;
+                                  _isSavingsOutflow = false;
+                                case _EntryKind.savings:
+                                  _type = TransactionType.expense;
+                                  _isSavingsOutflow = true;
+                                case _EntryKind.expense:
+                                  _type = TransactionType.expense;
+                                  _isSavingsOutflow = false;
+                              }
+                              if (_type != TransactionType.transfer) {
+                                final accounts =
+                                    ref.read(accountsProvider).valueOrNull ??
+                                    <Account>[];
+                                if (_isUntrackedId(
+                                  accounts,
+                                  _selectedAccountId,
+                                )) {
+                                  _selectedAccountId = null;
                                 }
-                              });
-                            }
+                                _fromAccountId = null;
+                                _toAccountId = null;
+                              }
+                            });
                           },
                   ),
                   const SizedBox(height: _fieldGap),
-
+                  if (_isSavingsOutflow) ...[
+                    Text(
+                      'Counts toward your savings target. Use Transfer if you only moved money between accounts.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: _fieldGap),
+                  ],
                   if (!isTransfer) ...[
                     TextFormField(
                       controller: _nameController,
@@ -425,17 +476,38 @@ class _AddActualTransactionDialogState
                     const SizedBox(height: _fieldGap),
                     categoriesAsync.when(
                       data: (categories) {
-                        final filtered = categories
-                            .where(
-                              (c) => c.isIncome == isIncome && !c.isTransfer,
-                            )
-                            .toList();
+                        final filtered = categories.where((c) {
+                          if (c.isTransfer) return false;
+                          if (isIncome) return c.isIncome;
+                          if (_isSavingsOutflow) return c.isSavings;
+                          return c.isExpense;
+                        }).toList();
+
+                        if (!isIncome &&
+                            _selectedCategoryId != null &&
+                            !_isSavingsOutflow) {
+                          final match = categories
+                              .where((c) => c.id == _selectedCategoryId)
+                              .toList();
+                          if (match.isNotEmpty && match.first.isSavings) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) {
+                                setState(() => _isSavingsOutflow = true);
+                              }
+                            });
+                          }
+                        }
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Expanded(
                               child: DropdownButtonFormField<String>(
-                                value: _selectedCategoryId,
+                                value:
+                                    filtered.any(
+                                      (c) => c.id == _selectedCategoryId,
+                                    )
+                                    ? _selectedCategoryId
+                                    : null,
                                 decoration: _inputDecoration(
                                   'Category',
                                   colors,
@@ -461,7 +533,7 @@ class _AddActualTransactionDialogState
                                 final id = await showDialog<String>(
                                   context: context,
                                   builder: (ctx) => AddCategoryDialog(
-                                    forceIsIncome: isIncome,
+                                    forceIsIncome: isIncome ? true : null,
                                   ),
                                 );
                                 if (id != null && mounted) {

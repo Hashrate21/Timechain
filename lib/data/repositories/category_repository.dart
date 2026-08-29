@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+
 import '../database/database_helper.dart';
 import '../../domain/entities/category.dart';
 
@@ -10,7 +11,10 @@ class CategoryRepository {
 
   Future<List<Category>> getAll() async {
     final db = await dbHelper.database;
-    final maps = await db.query('categories', orderBy: 'sort_order ASC, name ASC');
+    final maps = await db.query(
+      'categories',
+      orderBy: 'sort_order ASC, name ASC',
+    );
 
     return maps.map((map) {
       return Category(
@@ -20,6 +24,7 @@ class CategoryRepository {
         icon: map['icon'] as String?,
         isIncome: (map['is_income'] as int) == 1,
         isTransfer: (map['is_transfer'] as int) == 1,
+        isSavings: (map['is_savings'] as int? ?? 0) == 1,
         sortOrder: map['sort_order'] as int,
         createdAt: DateTime.parse(map['created_at'] as String),
       );
@@ -35,6 +40,7 @@ class CategoryRepository {
       'icon': category.icon,
       'is_income': category.isIncome ? 1 : 0,
       'is_transfer': category.isTransfer ? 1 : 0,
+      'is_savings': category.isSavings ? 1 : 0,
       'sort_order': category.sortOrder,
       'created_at': category.createdAt.toIso8601String(),
     });
@@ -50,6 +56,7 @@ class CategoryRepository {
         'icon': category.icon,
         'is_income': category.isIncome ? 1 : 0,
         'is_transfer': category.isTransfer ? 1 : 0,
+        'is_savings': category.isSavings ? 1 : 0,
         'sort_order': category.sortOrder,
       },
       where: 'id = ?',
@@ -67,6 +74,7 @@ class CategoryRepository {
     required String color,
     bool isIncome = false,
     bool isTransfer = false,
+    bool isSavings = false,
   }) async {
     final category = Category(
       id: _uuid.v4(),
@@ -74,6 +82,7 @@ class CategoryRepository {
       color: color,
       isIncome: isIncome,
       isTransfer: isTransfer,
+      isSavings: isSavings,
       createdAt: DateTime.now(),
     );
     await insert(category);

@@ -8,7 +8,6 @@ import 'core/layout/breakpoints.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_colors.dart';
 import 'domain/entities/app_settings.dart';
-import 'domain/entities/projected_transaction.dart';
 import 'presentation/navigation/sidebar.dart';
 import 'presentation/providers/app_providers.dart';
 import 'presentation/providers/settings_provider.dart';
@@ -147,7 +146,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 final showCategoriesSide =
                     !_showHelp && wide && _selectedIndex == 90;
 
-                // Dashboard (index 0): projection vs actuals panel
                 final onDashboard = !_showHelp && _selectedIndex == 0 && wide;
                 final showDashboardProjectionSide =
                     onDashboard &&
@@ -164,19 +162,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     wide &&
                     ((appMode == AppMode.actuals && _selectedIndex == 1) ||
                         (appMode == AppMode.combined && _selectedIndex == 4));
-                final showIncomesSide =
+                final showPlanSide =
                     !_showHelp &&
                     wide &&
                     (appMode == AppMode.projection ||
                         appMode == AppMode.combined) &&
-                    _selectedIndex == 1;
-
-                final showExpensesSide =
-                    !_showHelp &&
-                    wide &&
-                    (appMode == AppMode.projection ||
-                        appMode == AppMode.combined) &&
-                    _selectedIndex == 2;
+                    (_selectedIndex == 1 || _selectedIndex == 2);
 
                 final showSide =
                     showProjectionSide ||
@@ -185,8 +176,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     showDashboardProjectionSide ||
                     showDashboardActualsSide ||
                     showTransactionsSide ||
-                    showIncomesSide ||
-                    showExpensesSide;
+                    showPlanSide;
 
                 final sideWidth = showSide
                     ? (constraints.maxWidth - kContentMaxWidth - 16).clamp(
@@ -262,14 +252,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                             ? const DashboardProjectionSidePanel()
                             : showDashboardActualsSide
                             ? const DashboardActualsSidePanel()
-                            : showIncomesSide
-                            ? const ProjectedSeriesSidePanel(
-                                type: TransactionType.income,
-                              )
-                            : showExpensesSide
-                            ? const ProjectedSeriesSidePanel(
-                                type: TransactionType.expense,
-                              )
+                            : showPlanSide
+                            ? const ProjectedSeriesSidePanel()
                             : const TransactionsSidePanel(),
                       ),
                     ],
@@ -292,9 +276,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (mode == AppMode.projection || mode == AppMode.combined) {
       switch (index) {
         case 1:
-          return 'Incomes';
         case 2:
-          return 'Expenses';
+          return 'Schedule';
         case 3:
           return 'Projection';
       }
@@ -341,9 +324,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (mode == AppMode.projection || mode == AppMode.combined) {
       switch (index) {
         case 1:
-          return const ProjectedListScreen(type: TransactionType.income);
         case 2:
-          return const ProjectedListScreen(type: TransactionType.expense);
+          return const ProjectedListScreen();
         case 3:
           return const ProjectionScreen();
       }

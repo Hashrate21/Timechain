@@ -108,6 +108,10 @@ class _ActualsDashboardScreenState
                       for (final c in categoriesAsync.valueOrNull ?? [])
                         c.id: c.name,
                     };
+                    final categoryIsSavings = <String, bool>{
+                      for (final c in categoriesAsync.valueOrNull ?? [])
+                        c.id: c.isSavings,
+                    };
 
                     final settings = settingsAsync.valueOrNull;
                     final isCombined = settings?.appMode == AppMode.combined;
@@ -124,7 +128,8 @@ class _ActualsDashboardScreenState
                       }
                       if (t.type == TransactionType.income) {
                         rangeIncome += t.amount;
-                      } else if (t.type == TransactionType.expense) {
+                      } else if (t.type == TransactionType.expense &&
+                          categoryIsSavings[t.categoryId] != true) {
                         rangeExpense += t.amount;
                       }
                     }
@@ -143,7 +148,8 @@ class _ActualsDashboardScreenState
                           if (skippedIds.contains(o.id)) continue;
                           if (o.type == TransactionType.income) {
                             plannedIncome += o.amount;
-                          } else if (o.type == TransactionType.expense) {
+                          } else if (o.type == TransactionType.expense &&
+                              categoryIsSavings[o.categoryId] != true) {
                             plannedExpense += o.amount;
                           }
                         }
@@ -170,9 +176,9 @@ class _ActualsDashboardScreenState
                       start: insightRange.$1,
                       end: insightRange.$2,
                       categoryNames: categoryNames,
+                      categoryIsSavings: categoryIsSavings,
                       money: money,
                     );
-
                     final monthChipLabel = _monthShortNames[now.month - 1];
 
                     return SingleChildScrollView(
@@ -591,6 +597,7 @@ class _ActualsDashboardScreenState
     required DateTime start,
     required DateTime end,
     required Map<String, String> categoryNames,
+    required Map<String, bool> categoryIsSavings,
     required String Function(double) money,
   }) {
     final startDay = DateTime(start.year, start.month, start.day);
@@ -600,9 +607,9 @@ class _ActualsDashboardScreenState
 
     for (final t in transactions) {
       if (t.type != TransactionType.expense) continue;
+      if (categoryIsSavings[t.categoryId] == true) continue;
       final d = DateTime(t.date.year, t.date.month, t.date.day);
       if (d.isBefore(startDay) || d.isAfter(endDay)) continue;
-
       final c = byCategory.putIfAbsent(
         t.categoryId,
         () => _Agg(name: categoryNames[t.categoryId] ?? 'Category'),

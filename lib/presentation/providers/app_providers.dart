@@ -684,3 +684,6 @@ final accountsChartRangeProvider = StateProvider<AccountsChartRange>(
 final unlockedSchemesProvider = FutureProvider<Set<AppColorScheme>>((ref) {
   return ThemeUnlocks.readUnlockedSchemes();
 });
+final transactionsCategoryFilterProvider = StateProvider<String?>(
+  (ref) => null,
+);

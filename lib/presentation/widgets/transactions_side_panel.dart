@@ -54,6 +54,7 @@ class TransactionsSidePanel extends ConsumerWidget {
                           expense += t.amount;
                         }
                       }
+
                       final net = income - expense;
 
                       final expenseCats =
@@ -89,6 +90,9 @@ class TransactionsSidePanel extends ConsumerWidget {
                       final overflow = sortedTemplates
                           .skip(_maxQuickChips)
                           .toList();
+                      final selectedCategoryId = ref.watch(
+                        transactionsCategoryFilterProvider,
+                      );
 
                       return Container(
                         width: double.infinity,
@@ -234,29 +238,57 @@ class TransactionsSidePanel extends ConsumerWidget {
                                 for (final c in expenseCats)
                                   Padding(
                                     padding: const EdgeInsets.only(bottom: 8),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 10,
-                                          height: 10,
-                                          decoration: CategoryColor.parse(
-                                            c.color,
-                                            fallback: colors.primary,
-                                          ).decoration(),
+                                    child: InkWell(
+                                      onTap: () {
+                                        final cur = ref.read(
+                                          transactionsCategoryFilterProvider,
+                                        );
+                                        ref
+                                            .read(
+                                              transactionsCategoryFilterProvider
+                                                  .notifier,
+                                            )
+                                            .state = cur == c.id
+                                            ? null
+                                            : c.id;
+                                      },
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 2,
                                         ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            c.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w500,
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 10,
+                                              height: 10,
+                                              decoration: CategoryColor.parse(
+                                                c.color,
+                                                fallback: colors.primary,
+                                              ).decoration(),
                                             ),
-                                          ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                c.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight:
+                                                      selectedCategoryId == c.id
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                  color:
+                                                      selectedCategoryId == c.id
+                                                      ? colors.primary
+                                                      : colors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                               const SizedBox(height: 8),

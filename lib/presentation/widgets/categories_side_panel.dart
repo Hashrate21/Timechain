@@ -86,7 +86,12 @@ class CategoriesSidePanel extends ConsumerWidget {
                       }
 
                       final expenseCats = categories
-                          .where((c) => !c.isIncome && !c.isTransfer)
+                          .where(
+                            (c) => !c.isIncome && !c.isTransfer && !c.isSavings,
+                          )
+                          .toList();
+                      final savingsCats = categories
+                          .where((c) => c.isSavings)
                           .toList();
 
                       double fillOf(Category c) => usePaidFill
@@ -144,6 +149,14 @@ class CategoriesSidePanel extends ConsumerWidget {
                             ),
                           );
                         }
+                      }
+
+                      var savedFill = 0.0;
+                      var savedTarget = 0.0;
+                      for (final cat in savingsCats) {
+                        savedFill += fillOf(cat);
+                        final eff = effOf(cat);
+                        if (eff.hasTarget) savedTarget += eff.amount;
                       }
 
                       over.sort((a, b) => b.amount.compareTo(a.amount));
@@ -239,6 +252,43 @@ class CategoriesSidePanel extends ConsumerWidget {
                                     color: remaining >= 0
                                         ? colors.yellow
                                         : colors.dangerColor,
+                                  ),
+                                ),
+                              ],
+                              if (savingsCats.isNotEmpty) ...[
+                                const SizedBox(height: 16),
+                                Divider(height: 1, color: colors.border),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'Saved this month',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.15,
+                                    color: colors.siderail,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  money(savedFill),
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                    color: savedFill > 0
+                                        ? colors.successColor
+                                        : colors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  savedTarget > 0
+                                      ? 'of ${money(savedTarget)} planned'
+                                      : 'no savings target set',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ],

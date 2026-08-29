@@ -137,6 +137,9 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
     final categoryNames = <String, String>{
       for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.name,
     };
+    final categoryIsSavings = <String, bool>{
+      for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.isSavings,
+    };
 
     return occurrencesAsync.when(
       data: (occurrences) {
@@ -719,6 +722,8 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                   categoryName:
                                       categoryNames[occ.categoryId] ??
                                       'Unknown',
+                                  isSavings:
+                                      categoryIsSavings[occ.categoryId] == true,
                                   selectedCategoryId: _selectedCategoryId,
                                   onCategoryTap: (id) {
                                     setState(() {
@@ -1091,6 +1096,7 @@ class _OccurrenceRow extends StatelessWidget {
   final ValueChanged<bool> onPaidChanged;
   final bool isSkipped;
   final VoidCallback onSkipToggle;
+  final bool isSavings;
 
   const _OccurrenceRow({
     required this.occurrence,
@@ -1103,6 +1109,7 @@ class _OccurrenceRow extends StatelessWidget {
     required this.onPaidChanged,
     required this.isSkipped,
     required this.onSkipToggle,
+    this.isSavings = false,
   });
 
   @override
@@ -1161,20 +1168,47 @@ class _OccurrenceRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    occurrence.name,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      decoration: occurrence.isPaid || isSkipped
-                          ? TextDecoration.lineThrough
-                          : null,
-                      color: occurrence.isPaid || isSkipped
-                          ? (isDark
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondaryLight)
-                          : null,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          occurrence.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            decoration: occurrence.isPaid || isSkipped
+                                ? TextDecoration.lineThrough
+                                : null,
+                            color: occurrence.isPaid || isSkipped
+                                ? (isDark
+                                      ? AppColors.textSecondaryDark
+                                      : AppColors.textSecondaryLight)
+                                : null,
+                          ),
+                        ),
+                      ),
+                      if (isSavings) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          width: 16,
+                          height: 16,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: colors.compliment3.withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            'S',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: colors.compliment3,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   if (isSkipped) ...[
                     const SizedBox(height: 4),

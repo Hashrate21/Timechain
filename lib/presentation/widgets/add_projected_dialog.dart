@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../domain/entities/category.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
 import 'add_category_dialog.dart';
@@ -10,8 +11,16 @@ import 'add_category_dialog.dart';
 class AddProjectedDialog extends ConsumerStatefulWidget {
   final TransactionType type;
   final ProjectedTransaction? existing;
+  final bool initialSavings;
+  final bool lockKind;
 
-  const AddProjectedDialog({super.key, required this.type, this.existing});
+  const AddProjectedDialog({
+    super.key,
+    required this.type,
+    this.existing,
+    this.initialSavings = false,
+    this.lockKind = false,
+  });
 
   @override
   ConsumerState<AddProjectedDialog> createState() => _AddProjectedDialogState();
@@ -28,6 +37,7 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
   DateTime? _endDate;
   String? _selectedCategoryId;
   late CostNature _costNature;
+  bool _isSavingsOutflow = false;
 
   bool get isEditing => widget.existing != null;
   bool get isIncome => widget.type == TransactionType.income;
@@ -52,6 +62,21 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
       _startDate = DateTime.now();
       _endDate = null;
       _costNature = isIncome ? CostNature.fixed : CostNature.variable;
+      _isSavingsOutflow = widget.initialSavings && !isIncome;
+    }
+  }
+
+  void _syncSavingsFromCategories(List<Category> categories) {
+    if (isIncome || _selectedCategoryId == null) return;
+    Category? match;
+    for (final c in categories) {
+      if (c.id == _selectedCategoryId) {
+        match = c;
+        break;
+      }
+    }
+    if (match != null && match.isSavings != _isSavingsOutflow) {
+      _isSavingsOutflow = match.isSavings;
     }
   }
 
@@ -64,6 +89,16 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
 
   String _fmt(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  String _title() {
+    if (isIncome) {
+      return isEditing ? 'Edit Projected Income' : 'Add Projected Income';
+    }
+    if (_isSavingsOutflow) {
+      return isEditing ? 'Edit Projected Savings' : 'Add Projected Savings';
+    }
+    return isEditing ? 'Edit Projected Expense' : 'Add Projected Expense';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,13 +120,7 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isEditing
-                        ? (isIncome
-                              ? 'Edit Projected Income'
-                              : 'Edit Projected Expense')
-                        : (isIncome
-                              ? 'Add Projected Income'
-                              : 'Add Projected Expense'),
+                    _title(),
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -99,7 +128,29 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Name
+                  if (!isIncome && !widget.lockKind) ...[
+                    DropdownButtonFormField<bool>(
+                      key: ValueKey(_isSavingsOutflow),
+                      initialValue: _isSavingsOutflow,
+                      decoration: _inputDecoration('Type', colors),
+                      items: const [
+                        DropdownMenuItem(value: false, child: Text('Expense')),
+                        DropdownMenuItem(value: true, child: Text('Savings')),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() {
+                          _isSavingsOutflow = value;
+                          _selectedCategoryId = null;
+                          if (value) {
+                            _costNature = CostNature.variable;
+                          }
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
                   Tooltip(
                     message: 'Name that appears on the Projection timeline. Rent, Mortgage, Groceries, Daycare, etc.',
                     waitDuration: const Duration(milliseconds: 500),
@@ -112,7 +163,6 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Amount
                   Tooltip(
                     message: 'Amount for each occurrence in the series.',
                     waitDuration: const Duration(milliseconds: 500),
@@ -133,65 +183,68 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Cost type (Fixed / Variable)
-                  Tooltip(
-                    message:
-                        'Fixed = known/locked amount (rent, loan, salary). '
-                        'Variable = flexible estimate (groceries, dining).',
-                    waitDuration: const Duration(milliseconds: 500),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Cost type',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textSecondary,
+                  if (!_isSavingsOutflow)
+                    Tooltip(
+                      message:
+                          'Fixed = known/locked amount (rent, loan, salary). '
+                          'Variable = flexible estimate (groceries, dining).',
+                      waitDuration: const Duration(milliseconds: 500),
+                      child: Row(
+                        children: [
+                          Text(
+                            'Cost type',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textSecondary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: colors.border),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _CostNatureChip(
-                                label: 'Fixed',
-                                selected: _costNature == CostNature.fixed,
-                                onTap: () => setState(
-                                  () => _costNature = CostNature.fixed,
+                          const SizedBox(width: 12),
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: colors.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _CostNatureChip(
+                                  label: 'Fixed',
+                                  selected: _costNature == CostNature.fixed,
+                                  onTap: () => setState(
+                                    () => _costNature = CostNature.fixed,
+                                  ),
                                 ),
-                              ),
-                              Container(
-                                width: 1,
-                                height: 32,
-                                color: colors.border,
-                              ),
-                              _CostNatureChip(
-                                label: 'Variable',
-                                selected: _costNature == CostNature.variable,
-                                onTap: () => setState(
-                                  () => _costNature = CostNature.variable,
+                                Container(
+                                  width: 1,
+                                  height: 32,
+                                  color: colors.border,
                                 ),
-                              ),
-                            ],
+                                _CostNatureChip(
+                                  label: 'Variable',
+                                  selected: _costNature == CostNature.variable,
+                                  onTap: () => setState(
+                                    () => _costNature = CostNature.variable,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16), const SizedBox(height: 16),
+                  if (!_isSavingsOutflow) const SizedBox(height: 16),
 
-                  // Category
                   categoriesAsync.when(
                     data: (categories) {
-                      final filtered = categories
-                          .where((c) => c.isIncome == isIncome && !c.isTransfer)
-                          .toList();
+                      _syncSavingsFromCategories(categories);
+                      final filtered = categories.where((c) {
+                        if (c.isTransfer) return false;
+                        if (isIncome) return c.isIncome;
+                        if (_isSavingsOutflow) return c.isSavings;
+                        return c.isExpense;
+                      }).toList();
 
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,7 +254,15 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                               message: 'Category used for budgets, analytics, and the timeline.',
                               waitDuration: const Duration(milliseconds: 500),
                               child: DropdownButtonFormField<String>(
-                                initialValue: _selectedCategoryId,
+                                key: ValueKey(
+                                  '${_isSavingsOutflow}_$_selectedCategoryId',
+                                ),
+                                initialValue:
+                                    filtered.any(
+                                      (c) => c.id == _selectedCategoryId,
+                                    )
+                                    ? _selectedCategoryId
+                                    : null,
                                 decoration: _inputDecoration(
                                   'Category',
                                   colors,
@@ -228,8 +289,9 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                             onPressed: () async {
                               final id = await showDialog<String>(
                                 context: context,
-                                builder: (ctx) =>
-                                    AddCategoryDialog(forceIsIncome: isIncome),
+                                builder: (ctx) => AddCategoryDialog(
+                                  forceIsIncome: isIncome ? true : null,
+                                ),
                               );
                               if (id != null && mounted) {
                                 setState(() => _selectedCategoryId = id);
@@ -248,7 +310,6 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Recurrence
                   Tooltip(
                     message: 'How often this item repeats. One-time means a single occurrence on the Start Date.',
                     waitDuration: const Duration(milliseconds: 500),
@@ -304,7 +365,6 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                     const SizedBox(height: 16),
                   ],
 
-                  // Start Date
                   Tooltip(
                     message: 'First occurrence date. For monthly/quarterly/yearly this also sets the day of the month the series repeats on.',
                     waitDuration: const Duration(milliseconds: 500),
@@ -333,7 +393,6 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
                     ),
                   ),
 
-                  // End Date
                   Tooltip(
                     message: 'Optional. Stops the series after this date. Use when an amount or schedule changes (ends the old series).',
                     waitDuration: const Duration(milliseconds: 500),
@@ -467,6 +526,7 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
     if (_selectedCategoryId == null) return;
 
     final notifier = ref.read(projectedTransactionsProvider.notifier);
+    final nature = _isSavingsOutflow ? CostNature.variable : _costNature;
 
     if (isEditing) {
       final updated = ProjectedTransaction(
@@ -487,7 +547,7 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
         notes: widget.existing!.notes,
         sortOrder: widget.existing!.sortOrder,
         createdAt: widget.existing!.createdAt,
-        costNature: _costNature,
+        costNature: nature,
       );
 
       await notifier.updateTransaction(updated);
@@ -506,7 +566,7 @@ class _AddProjectedDialogState extends ConsumerState<AddProjectedDialog> {
             : null,
         recurrenceEnd: _endDate,
         createdAt: DateTime.now(),
-        costNature: _costNature,
+        costNature: nature,
       );
 
       await notifier.add(newTx);

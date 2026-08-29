@@ -26,6 +26,10 @@ class ProjectionSummarySidePanel extends ConsumerWidget {
         ref.watch(paidOccurrenceIdsProvider).valueOrNull ?? <String>{};
     final skippedIds =
         ref.watch(skippedOccurrenceIdsProvider).valueOrNull ?? <String>{};
+    final categoryIsSavings = <String, bool>{
+      for (final c in ref.watch(categoriesProvider).valueOrNull ?? [])
+        c.id: c.isSavings,
+    };
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -113,6 +117,7 @@ class ProjectionSummarySidePanel extends ConsumerWidget {
                         colors: colors,
                         money: money,
                         occ: o,
+                        isSavings: categoryIsSavings[o.categoryId] == true,
                         emphasize: true,
                       ),
                   ],
@@ -139,7 +144,13 @@ class ProjectionSummarySidePanel extends ConsumerWidget {
                     )
                   else
                     for (final o in last10Paid)
-                      _row(colors: colors, money: money, occ: o, dim: true),
+                      _row(
+                        colors: colors,
+                        money: money,
+                        occ: o,
+                        isSavings: categoryIsSavings[o.categoryId] == true,
+                        dim: true,
+                      ),
                   const SizedBox(height: 14),
                   Divider(height: 1, color: colors.border),
                   const SizedBox(height: 14),
@@ -163,7 +174,12 @@ class ProjectionSummarySidePanel extends ConsumerWidget {
                     )
                   else
                     for (final o in next10Unpaid)
-                      _row(colors: colors, money: money, occ: o),
+                      _row(
+                        colors: colors,
+                        money: money,
+                        occ: o,
+                        isSavings: categoryIsSavings[o.categoryId] == true,
+                      ),
                 ],
               ),
             ),
@@ -179,6 +195,7 @@ class ProjectionSummarySidePanel extends ConsumerWidget {
     required AppColors colors,
     required String Function(double) money,
     required ProjectionOccurrence occ,
+    bool isSavings = false,
     bool dim = false,
     bool emphasize = false,
   }) {
@@ -187,7 +204,7 @@ class ProjectionSummarySidePanel extends ConsumerWidget {
     final isIncome = occ.type == TransactionType.income;
 
     return Opacity(
-      opacity: dim ? 0.55 : 1,
+      opacity: dim ? 0.60 : 1,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(
@@ -205,15 +222,41 @@ class ProjectionSummarySidePanel extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: Text(
-                occ.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  decoration: dim ? TextDecoration.lineThrough : null,
-                ),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      occ.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        decoration: dim ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                  ),
+                  if (isSavings) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 16,
+                      height: 16,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: colors.compliment3.withValues(alpha: 0.25),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        'S',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: colors.compliment3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
             const SizedBox(width: 6),

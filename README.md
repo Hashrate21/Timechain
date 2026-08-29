@@ -4,23 +4,26 @@ Desktop budgeting for **projections** and **actuals** — plan ahead, track spen
 
 **Privacy first:** no accounts, no sign-up, no cloud sync, no bank linking. Your data stays on your device.
 
-> **Status:** Windows beta (`v0.2.x`) — friend testing, not for sale yet.  
+> **Status:** Windows beta (`v0.2.5`) — friend testing, not for sale yet.  
 > Planned paid model: **one-time** (~$29–30), not a subscription. Early sales may be a simple download (license keys optional later).
 
 ---
 
 ## What it does
 
-- **Projection engine** — recurring income/expenses, timeline, paid/skip, running balance, safe-to-spend, remaining unpaid flow  
+- **Projection engine** — recurring income / expenses / savings, timeline, paid/skip, running balance, safe-to-spend, remaining unpaid flow  
+- **Schedule** — Plan list of projected series (Income / Expense / Savings), filters, ended series  
 - **Actuals** — transactions, accounts, category spending, actual form templates (never auto-post)  
-- **Transfers** — move money between accounts without counting as income or expense  
+- **Transfers** — move money between accounts without counting as income or expense (tap Transfer to filter the register)  
+- **Savings** — category kind for “pay myself” outflows. Counts on the timeline and savings targets; excluded from living-cost spend, Budget Performance Total, and spend charts  
 - **External (untracked) accounts** — multiple named transfer counterparties outside this budget’s net worth (archive/restore; not on Accounts charts)  
-- **Fixed vs Variable** — classify projected series; optional badges/mix (toggle in Settings)  
+- **Fixed / Variable / Savings** — classify projected series; optional F/V badges and expense mix (toggle F/V in Settings)  
 - **Categories** — monthly Set budgets or targets from projection; progress bars (solid or gradient colors)  
-- **Analytics** — Budget / Activity / Comparison tabs (targets, performance, trends, projected vs actual, expense mix, net transfers); optional Total bar color on Budget Performance  
+- **Analytics** — Budget / Activity / Comparison tabs (targets, performance, trends, projected vs actual, F/V/S mix, net transfers); optional Total bar color on Budget Performance  
 - **Tools** — debt repayment & savings/growth calculators (what-if only; remember last inputs per account; export schedule CSV)  
-- **Wide desktop layout** — main content stays readable on large monitors; optional **side panels** when the window is wide enough  
+- **Wide desktop layout** — readable main column; **side rails** on most screens when the window is wide  
 - **Modes** — Combined · Projection only · Actuals only  
+- **Combined nav** — Overview / Plan / Actuals groups; Guide · Tools · Settings as footer chips  
 - **Multi-budget files** — library folder, switch (including recent files), open a `.db` from anywhere, save as a copy  
 - **Import / export** — CSV and paste import for transactions; CSV export (transactions + projections + calculator schedules)  
 - **Guide** — in-app User Guide, Glossary, and About (with search)  
@@ -94,6 +97,16 @@ There is **no remote backup** — copy your `.db` files yourself if they matter.
 
 ---
 
+## Savings vs Transfer (quick rule)
+
+- **Schedule → Savings** — you plan to set money aside on a date. It leaves the projection pile. It is not living-cost spend.  
+- **Actuals → Transfer** — money moved between accounts (including Untracked). Balances change; no spend, no savings-target fill.  
+- **Actuals → Type Savings** — optional. Use when you want that outflow to count toward a savings *category* target and you are not booking a transfer between tracked accounts.
+
+Details are in the in-app **Guide**.
+
+---
+
 ## External / untracked (quick rule)
 
 Use **Transfer** with an **external** account as the other side when money leaves or enters places you don’t fully track in this file (brokerage, kids’ accounts, etc.).
@@ -103,8 +116,6 @@ Use **Transfer** with an **external** account as the other side when money leave
 - Multiple named externals; archive instead of hard delete; at least one always kept  
 - Manage under **Accounts** (not Settings)  
 - To track a real balance here, add a normal **asset** or **liability** account instead  
-
-Details are in the in-app **Guide**.
 
 ---
 
@@ -118,6 +129,8 @@ Debt and savings calculators are **what-if only**. They never post transactions 
 
 On a large monitor the main column stays at a comfortable width so lists and cards don’t stretch edge-to-edge. If you widen the window further, **side panels** may appear with extra context (optional; everything important stays in the main view).
 
+Rails can filter the main list where it matters (e.g. tap a category on the Transactions rail).
+
 Monthly recurrence uses a **preferred day of month** and clamps to the last valid day (e.g. the 31st → 30th in shorter months, 28/29 in February)—not the 1st of the next month.
 
 ---
@@ -126,9 +139,9 @@ Monthly recurrence uses a **preferred day of month** and clamps to the last vali
 
 | Kind | Example | Meaning |
 |------|---------|---------|
-| **App version** | `0.2.3` / `0.2.4` | User-facing, GitHub release tags |
+| **App version** | `0.2.5` | User-facing, GitHub release tags |
 | **Build number** | `+N` in `pubspec.yaml` | Monotonic package build; does not reset |
-| **DB schema** | e.g. `17` | Internal migrations only |
+| **DB schema** | e.g. `18` | Internal migrations only (includes `is_savings` on categories) |
 
 ---
 

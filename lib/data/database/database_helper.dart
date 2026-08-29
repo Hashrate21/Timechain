@@ -32,7 +32,7 @@ class DatabaseHelper {
 
     return openDatabase(
       _currentPath!,
-      version: 17,
+      version: 18,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -66,6 +66,28 @@ class DatabaseHelper {
     });
   }
 
+  Future<void> _ensureSavingsCategory(Database db) async {
+    const id = 'cat_savings';
+    final existing = await db.query(
+      'categories',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (existing.isNotEmpty) return;
+
+    await db.insert('categories', {
+      'id': id,
+      'name': 'Savings',
+      'color': '#0D9488',
+      'icon': null,
+      'is_income': 0,
+      'is_transfer': 0,
+      'is_savings': 1,
+      'sort_order': 0,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
   Future<void> switchToPath(String path) async {
     await close();
     _currentPath = path;
@@ -77,7 +99,7 @@ class DatabaseHelper {
     }
     _database = await openDatabase(
       path,
-      version: 17,
+      version: 18,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -271,6 +293,14 @@ class DatabaseHelper {
           'ALTER TABLE settings ADD COLUMN budget_total_bar_color TEXT',
         );
       } catch (_) {}
+    }
+    if (oldVersion < 18) {
+      try {
+        await db.execute(
+          'ALTER TABLE categories ADD COLUMN is_savings INTEGER NOT NULL DEFAULT 0',
+        );
+      } catch (_) {}
+      await _ensureSavingsCategory(db);
     }
   }
 
@@ -517,6 +547,13 @@ class DatabaseHelper {
         'is_income': 0,
         'is_transfer': 1,
       },
+      {
+        'id': 'cat_savings',
+        'name': 'Savings',
+        'color': '#0D9488',
+        'is_income': 0,
+        'is_savings': 1,
+      },
     ];
 
     for (final cat in defaultCategories) {
@@ -527,6 +564,7 @@ class DatabaseHelper {
         'icon': null,
         'is_income': cat['is_income'],
         'is_transfer': cat['is_transfer'] ?? 0,
+        'is_savings': cat['is_savings'] ?? 0,
         'sort_order': 0,
         'created_at': now,
       });

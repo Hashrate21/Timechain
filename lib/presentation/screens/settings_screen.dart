@@ -564,7 +564,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
               Center(
                 child: Text(
-                  'Budget App  •  v0.2.4',
+                  'Budget App  •  v0.2.6',
                   style: TextStyle(fontSize: 13, color: colors.textSecondary),
                 ),
               ),

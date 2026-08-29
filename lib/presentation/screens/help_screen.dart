@@ -91,10 +91,12 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
             '"Use projection as default budget" is on.',
         'Categories use this calendar month, not the projection From/To range.',
       ]),
-      _GuideSection('Income / Expense tabs', [
+      _GuideSection('Schedule', [
+        'Under Plan in Combined or Projection mode. This is the list of projected series — not actual transactions.',
+        'Add Income, Add Expense, or Add Savings. Filters: All / Income / Expense / Savings.',
         'Income — enter income on the schedule you receive it.',
-        'Expense — enter expenses as you expect to pay them: monthly bills, '
-            'spending estimates, on your schedule.',
+        'Expense — enter expenses as you expect to pay them: monthly bills, spending estimates.',
+        'Savings — planned "pay myself" outflow on a date. Budgeted savings that has to be accounted for, but is not living-cost spend.',
       ]),
       _GuideSection('Transactions', [
         'Enter real transactions as they appear in your accounts.',
@@ -109,6 +111,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       _GuideSection('Transfers', [
         'A transfer moves money between accounts. It is not income and not an expense.',
         'Use Transfer when both sides are accounts you track (e.g. Checking > Savings).',
+        'Savings = you planned to set money aside (a category). Transfer = money actually moved from one account to another.',
       ]),
       _GuideSection('Untracked', [
         'Untracked is a special counterparty for money that leaves or enters an account '
@@ -176,6 +179,27 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Change app mode, defaults, and display options.',
         'Import and export your data.',
       ]),
+      _GuideSection('Savings (projected)', [
+        'Savings is a category kind, not a separate sidebar tab.',
+        'On Schedule, use Add Savings. On an actual transaction, set Type to Savings.',
+        'It still leaves the projection pile on that date.',
+        'It is planned cash you keep — not living-cost spend.',
+        'Analytics spending, Budget Performance Total, and spend charts exclude savings.',
+        'Projected expense mix shows Fixed / Variable / Savings as three slices.',
+        'Use a Savings category funding target if you want to budget "pay myself \$X". '
+            'The safety buffer is for an undated cushion; a savings series is for a dated transfer out of the pile.',
+      ]),
+      _GuideSection('Multi-projection?', [
+        'Multiple accounts on the projection timeline has been considered and is still being analyzed.',
+        'There are unintended side effects to putting accounts on the timeline without becoming full accounting software.',
+        'As an example: Variable shared spend (groceries, gas) often has no stable home account. An account-free pile is the honest plan for those items.',
+        'Keeping the timeline account-agnostic is a feature, not a bug.',
+        'It keeps the core questions simple: "Will I/we make it to payday?" and "How much will I/we have on this date?"',
+      ]),
+      _GuideSection('Feedback', [
+        'User feedback is critical and greatly appreciated.',
+        'Email timechainrecords@protonmail.com with thoughts, concerns, a feature wishlist, or anything that felt unclear.',
+      ]),
     ];
     final glossary = <_GlossaryEntry>[
       _GlossaryEntry('Set', [
@@ -228,6 +252,15 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       ]),
       _GlossaryEntry('Starting balance', [
         'Projection starting balance is used for the timeline. Account starting balances are separate and drive real account balances from actuals.',
+      ]),
+      _GlossaryEntry('Savings (category)', [
+        'Planned outflow that funds savings or investing. Counts on the projection timeline, not as spending.',
+      ]),
+      _GlossaryEntry('Schedule', [
+        'The Plan list of projected income, expense, and savings series.',
+      ]),
+      _GlossaryEntry('Plan', [
+        'Forward-looking side of Combined mode: Projection timeline plus Schedule.',
       ]),
     ];
 
@@ -351,7 +384,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                           'Privacy',
                           'App structure',
                           'Timechainrecords@protonmail.com',
-                          'Version 0.2.5',
+                          'Version 0.2.6',
                         ]))
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
@@ -399,7 +432,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                       GestureDetector(
                         onLongPress: _onVersionLongPress,
                         child: Text(
-                          'Version 0.2.5',
+                          'Version 0.2.6',
                           style: TextStyle(
                             fontSize: 13,
                             color: colors.textSecondary,

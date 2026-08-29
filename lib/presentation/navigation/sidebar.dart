@@ -21,41 +21,54 @@ class Sidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final appMode = ref.watch(appModeProvider);
+    final combined = appMode == AppMode.combined;
 
     final items = <_NavItemData>[];
 
-    // ===== DASHBOARD =====
-    if (appMode == AppMode.combined) {
-      items.add(_NavItemData(Icons.dashboard_rounded, 'Dashboards', 0));
+    if (combined) {
+      items.add(
+        _NavItemData(
+          Icons.dashboard_rounded,
+          'Dashboards',
+          0,
+          section: 'Overview',
+        ),
+      );
+      items.add(_NavItemData(Icons.insights_rounded, 'Analytics', 80));
+      items.add(_NavItemData(Icons.category_rounded, 'Categories', 90));
     } else {
       items.add(_NavItemData(Icons.dashboard_rounded, 'Dashboard', 0));
     }
 
-    // ===== PROJECTION SIDE (Projection first, then series lists) =====
-    if (appMode == AppMode.projection || appMode == AppMode.combined) {
+    if (appMode == AppMode.projection || combined) {
       items.addAll([
-        _NavItemData(Icons.timeline_rounded, 'Projection', 3),
-        _NavItemData(Icons.arrow_upward_rounded, 'Incomes', 1),
-        _NavItemData(Icons.arrow_downward_rounded, 'Expenses', 2),
+        _NavItemData(
+          Icons.timeline_rounded,
+          'Projection',
+          3,
+          section: combined ? 'Plan' : null,
+        ),
+        _NavItemData(Icons.list_alt_rounded, 'Schedule', 1),
       ]);
     }
 
-    // ===== ACTUALS SIDE =====
-    if (appMode == AppMode.actuals || appMode == AppMode.combined) {
-      final offset = appMode == AppMode.combined ? 4 : 1;
-
+    if (appMode == AppMode.actuals || combined) {
+      final offset = combined ? 4 : 1;
       items.addAll([
-        _NavItemData(Icons.receipt_long_rounded, 'Transactions', offset + 0),
+        _NavItemData(
+          Icons.receipt_long_rounded,
+          'Transactions',
+          offset + 0,
+          section: combined ? 'Actuals' : null,
+        ),
         _NavItemData(Icons.account_balance_rounded, 'Accounts', offset + 1),
       ]);
     }
 
-    // ===== ALWAYS VISIBLE =====
-    // Analytics before Categories so Categories doesn't look like part of Actuals
-    items.add(_NavItemData(Icons.insights_rounded, 'Analytics', 80));
-    items.add(_NavItemData(Icons.category_rounded, 'Categories', 90));
-    items.add(_NavItemData(Icons.build_rounded, 'Tools', 70));
-    items.add(_NavItemData(Icons.settings_rounded, 'Settings', 99));
+    if (!combined) {
+      items.add(_NavItemData(Icons.insights_rounded, 'Analytics', 80));
+      items.add(_NavItemData(Icons.category_rounded, 'Categories', 90));
+    }
 
     return Container(
       width: 240,
@@ -65,7 +78,6 @@ class Sidebar extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          // Header
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
             child: Row(
@@ -95,8 +107,6 @@ class Sidebar extends ConsumerWidget {
               ],
             ),
           ),
-
-          // Mode indicator
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Container(
@@ -118,58 +128,64 @@ class Sidebar extends ConsumerWidget {
               ),
             ),
           ),
-
           const SizedBox(height: 8),
-
-          // Scrollable nav — prevents bottom overflow on short windows
           Expanded(
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                for (final item in items)
+                for (final item in items) ...[
+                  if (item.section != null) _NavSection(label: item.section!),
                   _NavItem(
                     icon: item.icon,
                     label: item.label,
-                    isSelected: selectedIndex == item.index,
+                    isSelected:
+                        selectedIndex == item.index ||
+                        (appMode != AppMode.actuals &&
+                            item.index == 1 &&
+                            selectedIndex == 2),
                     onTap: () => onItemSelected(item.index),
                   ),
+                ],
               ],
             ),
           ),
-
-          // Help footer (pinned, not part of nav indices)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onHelpTap,
-                borderRadius: BorderRadius.circular(10),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.help_outline_rounded,
-                        size: 20,
-                        color: colors.textSecondary,
+            child: Column(
+              children: [
+                Divider(height: 1, color: colors.border),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _FooterChip(
+                        tooltip: 'Guide',
+                        icon: Icons.help_outline_rounded,
+                        selected: selectedIndex == -1,
+                        onTap: onHelpTap,
                       ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Guide',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: colors.textSecondary,
-                        ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _FooterChip(
+                        tooltip: 'Tools',
+                        icon: Icons.build_rounded,
+                        selected: selectedIndex == 70,
+                        onTap: () => onItemSelected(70),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _FooterChip(
+                        tooltip: 'Settings',
+                        icon: Icons.settings_rounded,
+                        selected: selectedIndex == 99,
+                        onTap: () => onItemSelected(99),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
+              ],
             ),
           ),
         ],
@@ -182,8 +198,90 @@ class _NavItemData {
   final IconData icon;
   final String label;
   final int index;
+  final String? section;
 
-  _NavItemData(this.icon, this.label, this.index);
+  _NavItemData(this.icon, this.label, this.index, {this.section});
+}
+
+class _NavSection extends StatelessWidget {
+  final String label;
+  const _NavSection({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Row(
+        children: [
+          Expanded(child: Divider(height: 1, color: colors.border)),
+          if (label.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Text(
+              label.toUpperCase(),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+                color: colors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Divider(height: 1, color: colors.border)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FooterChip extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FooterChip({
+    required this.tooltip,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 400),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected
+                  ? colors.primary.withValues(alpha: 0.15)
+                  : colors.surfaceElevated,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected ? colors.primary : colors.border,
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: selected ? colors.primary : colors.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _NavItem extends StatelessWidget {

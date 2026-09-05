@@ -4,7 +4,7 @@ Desktop budgeting for **projections** and **actuals** — plan ahead, track spen
 
 **Privacy first:** no accounts, no sign-up, no cloud sync, no bank linking. Your data stays on your device.
 
-> **Status:** Windows beta (`v0.2.5`) — friend testing, not for sale yet.  
+> **Status:** Windows beta (`v0.2.x`) — friend testing, not for sale yet.  
 > Planned paid model: **one-time** (~$29–30), not a subscription. Early sales may be a simple download (license keys optional later).
 
 ---
@@ -13,13 +13,14 @@ Desktop budgeting for **projections** and **actuals** — plan ahead, track spen
 
 - **Projection engine** — recurring income / expenses / savings, timeline, paid/skip, running balance, safe-to-spend, remaining unpaid flow  
 - **Schedule** — Plan list of projected series (Income / Expense / Savings), filters, ended series  
-- **Actuals** — transactions, accounts, category spending, actual form templates (never auto-post)  
+- **Actuals** — transactions, accounts, category spending, actual form templates (create / apply / edit / delete; never auto-post)  
 - **Transfers** — move money between accounts without counting as income or expense (tap Transfer to filter the register)  
 - **Savings** — category kind for “pay myself” outflows. Counts on the timeline and savings targets; excluded from living-cost spend, Budget Performance Total, and spend charts  
 - **External (untracked) accounts** — multiple named transfer counterparties outside this budget’s net worth (archive/restore; not on Accounts charts)  
-- **Fixed / Variable / Savings** — classify projected series; optional F/V badges and expense mix (toggle F/V in Settings)  
-- **Categories** — monthly Set budgets or targets from projection; progress bars (solid or gradient colors)  
-- **Analytics** — Budget / Activity / Comparison tabs (targets, performance, trends, projected vs actual, F/V/S mix, net transfers); optional Total bar color on Budget Performance  
+- **Fixed / Variable / Savings** — classify projected series; optional F/V badges and F/V/S mix (toggle F/V in Settings)  
+- **Categories** — monthly **Set** budgets or targets from projection; Sets **roll forward** into a new month (clear or re-copy from the previous month if you need to); ‹ › month (up to next month)  
+- **Analytics** — Budget / Activity / Comparison (targets, performance, 6-month trends as line / stack / table, spending detail rows, projected vs actual + totals, F/V/S mix, net transfers); optional Total bar color  
+- **Dashboards** — projection story (current → remaining → projected / safe-to-spend); actuals in/out plus **net by month**  
 - **Tools** — debt repayment & savings/growth calculators (what-if only; remember last inputs per account; export schedule CSV)  
 - **Wide desktop layout** — readable main column; **side rails** on most screens when the window is wide  
 - **Modes** — Combined · Projection only · Actuals only  
@@ -107,6 +108,16 @@ Details are in the in-app **Guide**.
 
 ---
 
+## Sets and months (quick rule)
+
+- A **Set** is a budget for one category for **one calendar month**.  
+- Opening a month that has no Sets **copies** the latest earlier month that did. After that, the two months are independent.  
+- Categories header: **Clear Sets (use projection)** or **Re-copy previous month**.  
+- Categories, Analytics, and the projection budget rail share the same month. You can step **one month into the future**.  
+- Projection From/To chips do **not** change that month. Actuals dashboard (and its rail) use their own this / last / custom range.
+
+---
+
 ## External / untracked (quick rule)
 
 Use **Transfer** with an **external** account as the other side when money leaves or enters places you don’t fully track in this file (brokerage, kids’ accounts, etc.).
@@ -133,13 +144,15 @@ Rails can filter the main list where it matters (e.g. tap a category on the Tran
 
 Monthly recurrence uses a **preferred day of month** and clamps to the last valid day (e.g. the 31st → 30th in shorter months, 28/29 in February)—not the 1st of the next month.
 
+The projection timeline is **account-agnostic** on purpose: “will we make it to payday?” not a full multi-ledger forecast.
+
 ---
 
 ## Versioning
 
 | Kind | Example | Meaning |
 |------|---------|---------|
-| **App version** | `0.2.5` | User-facing, GitHub release tags |
+| **App version** | `0.2.5` / `0.2.x` | User-facing, GitHub release tags |
 | **Build number** | `+N` in `pubspec.yaml` | Monotonic package build; does not reset |
 | **DB schema** | e.g. `18` | Internal migrations only (includes `is_savings` on categories) |
 

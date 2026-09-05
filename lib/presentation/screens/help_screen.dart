@@ -87,9 +87,12 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'The running-balance chart uses paid history for the past, today (including overdue unpaid), and unpaid items for the future.',
       ]),
       _GuideSection('Category budgets', [
-        'A Set amount for the month overrides the projection total when '
-            '"Use projection as default budget" is on.',
-        'Categories use this calendar month, not the projection From/To range.',
+        'A Set is a budget for one category for one calendar month.',
+        'Categories, Analytics, and the projection budget side rails share that month. Use ‹ › to move. You can go one month into the future.',
+        'Projection From/To chips do not change the category month.',
+        'A new month copies the latest earlier Sets the first time you open it. After that the months are independent.',
+        'Clear Sets (use projection) empties this month so targets fall back to projection (if that setting is on). Re-copy previous month replaces this month’s Sets again.',
+        'A Set amount overrides the projection total when "Use projection as default budget" is on.',
       ]),
       _GuideSection('Schedule', [
         'Under Plan in Combined or Projection mode. This is the list of projected series — not actual transactions.',
@@ -107,6 +110,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Save common actuals as templates (name, amount, category, account).',
         'Templates are form presets only — they never post automatically.',
         'On a wide window, quick-add chips appear in the Transactions side rail.',
+        'Edit or delete a template from the Add Transaction dialog after you apply it.',
       ]),
       _GuideSection('Transfers', [
         'A transfer moves money between accounts. It is not income and not an expense.',
@@ -133,6 +137,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'When the window is wide enough, a glance panel appears on the right for most screens.',
         'Rails show context such as next occurrences, top categories, net worth, or external transfer nets.',
         'Rails do not appear on Analytics, Tools, Settings, or Guide.',
+        'The Categories and projection budget rails follow the same month as Categories / Analytics. The Actuals dashboard rail follows the dashboard range.',
       ]),
       _GuideSection('Cost nature (Fixed / Variable)', [
         'Projected income and expense series can be marked Fixed or Variable.',
@@ -163,15 +168,15 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Notes = any additional info you want to include',
       ]),
       _GuideSection('Analytics', [
-        'Yours to explore — trends, budgets, spending, and allocation visuals.',
+        'Budget — targets vs fill, mix, and unbudgeted spend listed under the Total (not inside the Total bar).',
+        'Activity — spending mix, description detail (tap a slice to see the transactions), 6-month category trends as Line / Stack / Table.',
+        'Comparison — projected vs actual vs target for the selected month, plus a Total row. Zero actuals show as —.',
         'Budget Performance Total bar color can be customized via the ⋯ menu.',
       ]),
       _GuideSection('Categories', [
-        'See spent or projected amounts against each category this month.',
-        'Set a budget on the category screen, or let projection fill the target '
-            'when that setting is on.',
-        'Depending on mode/settings, the bar reads as amount spent or amount '
-            'marked paid so far this month, versus the monthly target.',
+        'See spent or projected amounts against each category for the selected month.',
+        'Set a budget on the category screen, or let projection fill the target when that setting is on.',
+        'Depending on mode/settings, the bar reads as amount spent or amount marked paid so far that month, versus the monthly target.',
       ]),
       _GuideSection('Settings', [
         'Create or switch budgets, open a .db, or save as a copy.',
@@ -384,7 +389,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                           'Privacy',
                           'App structure',
                           'Timechainrecords@protonmail.com',
-                          'Version 0.2.6',
+                          'Version 0.2.7',
                         ]))
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
@@ -432,7 +437,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                       GestureDetector(
                         onLongPress: _onVersionLongPress,
                         child: Text(
-                          'Version 0.2.6',
+                          'Version 0.2.7',
                           style: TextStyle(
                             fontSize: 13,
                             color: colors.textSecondary,

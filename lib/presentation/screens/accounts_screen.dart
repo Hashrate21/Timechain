@@ -716,27 +716,37 @@ class _AccountCard extends ConsumerWidget {
               Builder(
                 builder: (context) {
                   final pts = series.points;
-                  final double? delta = pts.length >= 2
+                  final rawDelta = pts.length >= 2
                       ? pts.last.balance - pts.first.balance
                       : null;
+                  final delta = rawDelta == null
+                      ? null
+                      : (rawDelta.abs() < 0.005 ? 0.0 : rawDelta);
+                  final bal = liveBalance.abs() < 0.005 ? 0.0 : liveBalance;
+
+                  final balColor = bal == 0
+                      ? colors.textPrimary
+                      : (bal > 0 ? colors.successColor : colors.dangerColor);
                   final deltaColor = delta == null
                       ? colors.textSecondary
-                      : (delta >= 0 ? colors.successColor : colors.dangerColor);
+                      : (delta == 0
+                            ? colors.textPrimary
+                            : (delta > 0
+                                  ? colors.successColor
+                                  : colors.dangerColor));
                   final deltaText = delta == null
                       ? '—'
-                      : '${delta >= 0 ? '+' : ''}${money(delta)}';
+                      : '${delta > 0 ? '+' : ''}${money(delta)}';
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        money(liveBalance),
+                        money(bal),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: liveBalance >= 0
-                              ? colors.successColor
-                              : colors.dangerColor,
+                          color: balColor,
                         ),
                       ),
                       const SizedBox(height: 2),

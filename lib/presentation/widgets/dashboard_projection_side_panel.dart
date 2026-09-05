@@ -13,9 +13,26 @@ import '../providers/app_providers.dart';
 class DashboardProjectionSidePanel extends ConsumerWidget {
   const DashboardProjectionSidePanel({super.key});
 
+  static const _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
+    final month = ref.watch(analyticsMonthProvider);
+    final ym = '${month.year}-${month.month.toString().padLeft(2, '0')}';
     final categoriesAsync = ref.watch(categoriesProvider);
     final transactionsAsync = ref.watch(actualTransactionsProvider);
     final templatesAsync = ref.watch(projectedTransactionsProvider);
@@ -24,7 +41,11 @@ class DashboardProjectionSidePanel extends ConsumerWidget {
     final paidIdsAsync = ref.watch(paidOccurrenceIdsProvider);
     final skippedIds =
         ref.watch(skippedOccurrenceIdsProvider).valueOrNull ?? <String>{};
-    final budgetsAsync = ref.watch(currentMonthCategoryBudgetsProvider);
+    final budgetsAsync = ref.watch(categoryBudgetsProvider(ym));
+
+    final lastAllowed = DateTime(DateTime.now().year, DateTime.now().month + 1);
+    final canForward = DateTime(month.year, month.month).isBefore(lastAllowed);
+    final monthLabel = '${_monthNames[month.month - 1]} ${month.year}';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 28, 24, 16),
@@ -41,9 +62,8 @@ class DashboardProjectionSidePanel extends ConsumerWidget {
                       String money(double v) =>
                           formatMoneyFromSettings(v, settings);
 
-                      final now = DateTime.now();
-                      final monthStart = DateTime(now.year, now.month, 1);
-                      final monthEnd = DateTime(now.year, now.month + 1, 0);
+                      final monthStart = DateTime(month.year, month.month, 1);
+                      final monthEnd = DateTime(month.year, month.month + 1, 0);
 
                       final occurrences = service.expand(
                         templates: templates,
@@ -60,8 +80,8 @@ class DashboardProjectionSidePanel extends ConsumerWidget {
                       final spentByCategory = <String, double>{};
                       for (final t in transactions) {
                         if (t.type == TransactionType.expense &&
-                            t.date.year == now.year &&
-                            t.date.month == now.month) {
+                            t.date.year == month.year &&
+                            t.date.month == month.month) {
                           spentByCategory[t.categoryId] =
                               (spentByCategory[t.categoryId] ?? 0) + t.amount;
                         }
@@ -152,18 +172,44 @@ class DashboardProjectionSidePanel extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'Budget performance',
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.15,
-                                  color: colors.siderail,
-                                ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Budget performance',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.15,
+                                        color: colors.siderail,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'Previous month',
+                                    onPressed: () => _shiftMonth(ref, -1),
+                                    icon: const Icon(
+                                      Icons.chevron_left_rounded,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'Next month',
+                                    onPressed: canForward
+                                        ? () => _shiftMonth(ref, 1)
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'This month',
+                                monthLabel,
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: colors.textSecondary,
@@ -363,6 +409,14 @@ class DashboardProjectionSidePanel extends ConsumerWidget {
         error: (e, _) => Center(child: Text('$e')),
       ),
     );
+  }
+
+  void _shiftMonth(WidgetRef ref, int delta) {
+    final m = ref.read(analyticsMonthProvider);
+    final next = DateTime(m.year, m.month + delta);
+    final cap = DateTime(DateTime.now().year, DateTime.now().month + 1);
+    if (next.isAfter(cap)) return;
+    ref.read(analyticsMonthProvider.notifier).state = next;
   }
 }
 

@@ -12,9 +12,27 @@ import '../providers/app_providers.dart';
 class CategoriesSidePanel extends ConsumerWidget {
   const CategoriesSidePanel({super.key});
 
+  static const _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
+    final month = ref.watch(analyticsMonthProvider);
+    final ym = '${month.year}-${month.month.toString().padLeft(2, '0')}';
+    final monthLabel = '${_monthNames[month.month - 1]} ${month.year}';
     final categoriesAsync = ref.watch(categoriesProvider);
     final transactionsAsync = ref.watch(actualTransactionsProvider);
     final templatesAsync = ref.watch(projectedTransactionsProvider);
@@ -23,7 +41,7 @@ class CategoriesSidePanel extends ConsumerWidget {
     final paidIdsAsync = ref.watch(paidOccurrenceIdsProvider);
     final skippedIds =
         ref.watch(skippedOccurrenceIdsProvider).valueOrNull ?? <String>{};
-    final budgetsAsync = ref.watch(currentMonthCategoryBudgetsProvider);
+    final budgetsAsync = ref.watch(categoryBudgetsProvider(ym));
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 28, 24, 16),
@@ -40,9 +58,8 @@ class CategoriesSidePanel extends ConsumerWidget {
                       String money(double v) =>
                           formatMoneyFromSettings(v, settings);
 
-                      final now = DateTime.now();
-                      final monthStart = DateTime(now.year, now.month, 1);
-                      final monthEnd = DateTime(now.year, now.month + 1, 0);
+                      final monthStart = DateTime(month.year, month.month, 1);
+                      final monthEnd = DateTime(month.year, month.month + 1, 0);
 
                       final occurrences = service.expand(
                         templates: templates,
@@ -59,8 +76,8 @@ class CategoriesSidePanel extends ConsumerWidget {
                       final spentByCategory = <String, double>{};
                       for (final t in transactions) {
                         if (t.type == TransactionType.expense &&
-                            t.date.year == now.year &&
-                            t.date.month == now.month) {
+                            t.date.year == month.year &&
+                            t.date.month == month.month) {
                           spentByCategory[t.categoryId] =
                               (spentByCategory[t.categoryId] ?? 0) + t.amount;
                         }
@@ -105,7 +122,8 @@ class CategoriesSidePanel extends ConsumerWidget {
                         projectedByCategory: projectedByCategory,
                       );
 
-                      var totalSpent = 0.0;
+                      var budgetedSpent = 0.0;
+                      var allSpend = 0.0;
                       var totalBudget = 0.0;
                       final over = <_CatLine>[];
                       final unbudgeted = <_CatLine>[];
@@ -116,9 +134,11 @@ class CategoriesSidePanel extends ConsumerWidget {
                         final eff = effOf(cat);
                         final budget = eff.hasTarget ? eff.amount : 0.0;
 
-                        totalSpent += spent;
-                        if (eff.hasTarget) totalBudget += budget;
-
+                        allSpend += spent;
+                        if (eff.hasTarget) {
+                          budgetedSpent += spent;
+                          totalBudget += budget;
+                        }
                         if (eff.hasTarget && spent > budget) {
                           over.add(
                             _CatLine(
@@ -164,10 +184,10 @@ class CategoriesSidePanel extends ConsumerWidget {
                       noSpend.sort((a, b) => b.budget.compareTo(a.budget));
 
                       final pct = totalBudget > 0
-                          ? (totalSpent / totalBudget).clamp(0.0, 2.0)
+                          ? (budgetedSpent / totalBudget).clamp(0.0, 2.0)
                           : 0.0;
-                      final remaining = totalBudget - totalSpent;
-
+                      final remaining = totalBudget - budgetedSpent;
+                      final unbudgetedSum = allSpend - budgetedSpent;
                       return Container(
                         width: double.infinity,
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
@@ -181,7 +201,7 @@ class CategoriesSidePanel extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'This month',
+                                monthLabel,
                                 style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
@@ -191,7 +211,7 @@ class CategoriesSidePanel extends ConsumerWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                money(totalSpent),
+                                money(budgetedSpent),
                                 style: TextStyle(
                                   fontSize: 26,
                                   fontWeight: FontWeight.w800,
@@ -227,12 +247,10 @@ class CategoriesSidePanel extends ConsumerWidget {
                                         FractionallySizedBox(
                                           alignment: Alignment.centerLeft,
                                           widthFactor:
-                                              (totalSpent / totalBudget).clamp(
-                                                0.0,
-                                                1.0,
-                                              ),
+                                              (budgetedSpent / totalBudget)
+                                                  .clamp(0.0, 1.0),
                                           child: ColoredBox(
-                                            color: totalSpent > totalBudget
+                                            color: budgetedSpent > totalBudget
                                                 ? colors.dangerColor
                                                 : colors.primary,
                                           ),
@@ -255,12 +273,33 @@ class CategoriesSidePanel extends ConsumerWidget {
                                   ),
                                 ),
                               ],
+                              if (unbudgetedSum > 0) ...[
+                                const SizedBox(height: 14),
+                                Text(
+                                  money(allSpend),
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.3,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'all spend · ${money(unbudgetedSum)} unbudgeted',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ],
                               if (savingsCats.isNotEmpty) ...[
                                 const SizedBox(height: 16),
                                 Divider(height: 1, color: colors.border),
                                 const SizedBox(height: 14),
                                 Text(
-                                  'Saved this month',
+                                  'Saved in $monthLabel',
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,

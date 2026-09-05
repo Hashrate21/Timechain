@@ -45,6 +45,19 @@ class ActualTemplateRepository {
     return t;
   }
 
+  Future<void> update(ActualTemplate t) async {
+    if (t.type == TransactionType.transfer) {
+      throw StateError('Templates are income/expense only');
+    }
+    final db = await dbHelper.database;
+    await db.update(
+      'actual_templates',
+      _toRow(t),
+      where: 'id = ?',
+      whereArgs: [t.id],
+    );
+  }
+
   Future<void> delete(String id) async {
     final db = await dbHelper.database;
     await db.delete('actual_templates', where: 'id = ?', whereArgs: [id]);

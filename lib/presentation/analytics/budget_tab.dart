@@ -435,30 +435,50 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                 if (widget.unbudgeted.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'No budget',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 8,
+                    child: Builder(
+                      builder: (context) {
+                        final unbudgetedSum = widget.unbudgeted.fold<double>(
+                          0,
+                          (s, e) => s + e.value,
+                        );
+                        final allSpend = widget.totalSpentFill + unbudgetedSum;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            for (final e in widget.unbudgeted)
-                              Text(
-                                '${e.key}  ${widget.money0(e.value)}',
-                                style: const TextStyle(fontSize: 13),
+                            Text(
+                              'Unbudgeted ${widget.money0(unbudgetedSum)}',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
                               ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 4,
+                              children: [
+                                for (final e in widget.unbudgeted)
+                                  Text(
+                                    '${e.key} ${widget.money0(e.value)}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${widget.money0(allSpend)} all spend',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: colors.siderail,
+                              ),
+                            ),
                           ],
-                        ),
-                      ],
+                        );
+                      },
                     ),
                   ),
               ],

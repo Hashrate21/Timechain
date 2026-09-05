@@ -5,7 +5,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/account_icons.dart';
 import '../../core/utils/category_color.dart';
 import '../../core/utils/money_format.dart';
-import '../../domain/entities/account.dart';
 import '../../domain/entities/actual_template.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
@@ -56,6 +55,9 @@ class TransactionsSidePanel extends ConsumerWidget {
                       }
 
                       final net = income - expense;
+                      final balances =
+                          ref.watch(accountBalancesProvider).valueOrNull ??
+                          <String, double>{};
 
                       final expenseCats =
                           categories
@@ -327,24 +329,45 @@ class TransactionsSidePanel extends ConsumerWidget {
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(
-                                          child: Text(
-                                            a.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w500,
-                                            ),
+                                          child: Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  a.name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        Text(
-                                          a.type == AccountType.asset
-                                              ? 'Asset'
-                                              : 'Liability',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: colors.textSecondary,
-                                          ),
+                                        Builder(
+                                          builder: (context) {
+                                            final raw =
+                                                balances[a.id] ??
+                                                a.startingBalance;
+                                            final bal = raw.abs() < 0.005
+                                                ? 0.0
+                                                : raw;
+                                            final color = bal == 0
+                                                ? colors.textPrimary
+                                                : (bal > 0
+                                                      ? colors.successColor
+                                                      : colors.dangerColor);
+                                            return Text(
+                                              money(bal),
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                                color: color,
+                                              ),
+                                            );
+                                          },
                                         ),
                                       ],
                                     ),

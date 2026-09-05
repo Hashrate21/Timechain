@@ -7,6 +7,7 @@ import '../../domain/entities/actual_transaction.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
+import '../../core/utils/chart_tooltip.dart';
 
 enum _InsightWindow { month, days14, days30 }
 
@@ -266,7 +267,67 @@ class _ActualsDashboardScreenState
                               ),
                             ],
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 16),
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: _NetByMonthCard(
+                                    months: _netMonths(
+                                      transactions: transactions,
+                                      categoryIsSavings: categoryIsSavings,
+                                      now: now,
+                                    ),
+                                    money: money,
+                                    money0: (v) =>
+                                        formatMoneyFromSettings(v, s),
+                                  ),
+                                ),
+                                const SizedBox(width: 20),
+                                Expanded(
+                                  flex: 2,
+                                  child: showPlan
+                                      ? _SectionCard(
+                                          title: 'The Plan',
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              _InsightLine(
+                                                data: _incomeInsight(
+                                                  rangeIncome,
+                                                  plannedIncome,
+                                                  money,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 10),
+                                              _InsightLine(
+                                                data: _expenseInsight(
+                                                  rangeExpense,
+                                                  plannedExpense,
+                                                  money,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 10),
+                                              _InsightLine(
+                                                data: _netInsight(
+                                                  net,
+                                                  plannedIncome -
+                                                      plannedExpense,
+                                                  money,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -357,41 +418,6 @@ class _ActualsDashboardScreenState
                                 flex: 2,
                                 child: Column(
                                   children: [
-                                    if (showPlan) ...[
-                                      _SectionCard(
-                                        title: 'The Plan',
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            _InsightLine(
-                                              data: _incomeInsight(
-                                                rangeIncome,
-                                                plannedIncome,
-                                                money,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 10),
-                                            _InsightLine(
-                                              data: _expenseInsight(
-                                                rangeExpense,
-                                                plannedExpense,
-                                                money,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 10),
-                                            _InsightLine(
-                                              data: _netInsight(
-                                                net,
-                                                plannedIncome - plannedExpense,
-                                                money,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 16),
-                                    ],
                                     _SectionCard(
                                       title: 'Insights',
                                       titleTooltip:
@@ -590,6 +616,39 @@ class _ActualsDashboardScreenState
       case _InsightWindow.days30:
         return (today.subtract(const Duration(days: 29)), today);
     }
+  }
+
+  List<_NetMonth> _netMonths({
+    required List<ActualTransaction> transactions,
+    required Map<String, bool> categoryIsSavings,
+    required DateTime now,
+  }) {
+    final months = <_NetMonth>[];
+    for (var i = 5; i >= 0; i--) {
+      final d = DateTime(now.year, now.month - i, 1);
+      months.add(
+        _NetMonth(
+          label: _monthShortNames[d.month - 1],
+          year: d.year,
+          month: d.month,
+        ),
+      );
+    }
+
+    for (final t in transactions) {
+      final m = months.where(
+        (x) => x.year == t.date.year && x.month == t.date.month,
+      );
+      if (m.isEmpty) continue;
+      final row = m.first;
+      if (t.type == TransactionType.income) {
+        row.income += t.amount;
+      } else if (t.type == TransactionType.expense &&
+          categoryIsSavings[t.categoryId] != true) {
+        row.expense += t.amount;
+      }
+    }
+    return months;
   }
 
   _SpendingSnapshot _spendingSnapshot({
@@ -1064,6 +1123,175 @@ class _SectionCard extends StatelessWidget {
           const SizedBox(height: 16),
           child,
         ],
+      ),
+    );
+  }
+}
+
+class _NetMonth {
+  final String label;
+  final int year;
+  final int month;
+  double income = 0;
+  double expense = 0;
+
+  _NetMonth({required this.label, required this.year, required this.month});
+
+  double get net => income - expense;
+}
+
+class _NetByMonthCard extends StatelessWidget {
+  final List<_NetMonth> months;
+  final String Function(double) money;
+  final String Function(double) money0;
+
+  const _NetByMonthCard({
+    required this.months,
+    required this.money,
+    required this.money0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final peak = months.fold<double>(0, (m, x) {
+      final a = x.net.abs();
+      return a > m ? a : m;
+    });
+
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Net by month',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: colors.primary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Last 6 months · income − expenses',
+                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final m in months)
+                    Expanded(
+                      child: _NetMonthCell(
+                        month: m,
+                        peak: peak < 1 ? 1 : peak,
+                        money: money,
+                        money0: money0,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NetMonthCell extends StatelessWidget {
+  final _NetMonth month;
+  final double peak;
+  final String Function(double) money;
+  final String Function(double) money0;
+
+  const _NetMonthCell({
+    required this.month,
+    required this.peak,
+    required this.money,
+    required this.money0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final net = month.net;
+    final zero = net.abs() < 0.005;
+    final accent = zero
+        ? colors.textPrimary
+        : (net > 0 ? colors.successColor : colors.dangerColor);
+    final barH = zero
+        ? 0.0
+        : (8.0 + 44.0 * (net.abs() / peak)).clamp(8.0, 52.0);
+    return Tooltip(
+      waitDuration: const Duration(milliseconds: 400),
+      padding: EdgeInsets.zero,
+      decoration: const BoxDecoration(color: Colors.transparent),
+      richMessage: WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: ChartTooltipBody(
+          title: '${month.label} ${month.year}',
+          fill: colors.surfaceElevated,
+          accent: accent,
+          rows: [
+            ('In', money(month.income)),
+            ('Out', money(month.expense)),
+            ('Net', '${net >= 0 ? '+' : ''}${money(net)}'),
+          ],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 52,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  width: 46,
+                  height: barH,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              month.label,
+              style: TextStyle(fontSize: 12, color: colors.textSecondary),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              zero ? money0(0) : '${net > 0 ? '+' : ''}${money0(net)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

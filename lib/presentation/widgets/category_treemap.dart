@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/utils/chart_tooltip.dart';
+
 class TreemapItem {
   final String id;
   final String label;
@@ -38,6 +41,7 @@ class CategoryTreemap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final positive = items.where((i) => i.value > 0).toList();
     if (positive.isEmpty) {
       return SizedBox(
@@ -59,7 +63,6 @@ class CategoryTreemap extends StatelessWidget {
         if (!width.isFinite || width <= 0) {
           width = MediaQuery.sizeOf(context).width;
         }
-        // Never use infinite / zero height from parent
         final h = height;
 
         final rects = _squarify(
@@ -68,14 +71,7 @@ class CategoryTreemap extends StatelessWidget {
           rect: Rect.fromLTWH(0, 0, width, h),
         );
 
-        // Debug once — remove after it works
-        // ignore: avoid_print
-        // print(
-        //   'TREEMAP w=$width h=$h items=${sorted.length} total=$total rects=${rects.length}',
-        // );
-
         if (rects.isEmpty) {
-          // Fallback: simple proportional bars so you always see something
           return SizedBox(
             height: h,
             width: width,
@@ -107,52 +103,76 @@ class CategoryTreemap extends StatelessWidget {
                   top: r.top,
                   width: math.max(1, r.width),
                   height: math.max(1, r.height),
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    onEnter: (_) => onHover(r.item.id),
-                    onExit: (_) => onHover(null),
-                    child: GestureDetector(
-                      onTap: () => onTap(r.item.id),
-                      child: Padding(
-                        padding: const EdgeInsets.all(1.5),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 120),
-                          decoration: BoxDecoration(
-                            color: _tileColor(r.item),
-                            borderRadius: BorderRadius.circular(8),
+                  child: Builder(
+                    builder: (context) {
+                      final mouseChild = MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        onEnter: (_) => onHover(r.item.id),
+                        onExit: (_) => onHover(null),
+                        child: GestureDetector(
+                          onTap: () => onTap(r.item.id),
+                          child: Padding(
+                            padding: const EdgeInsets.all(1.5),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 120),
+                              decoration: BoxDecoration(
+                                color: _tileColor(r.item),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              padding: const EdgeInsets.all(6),
+                              alignment: Alignment.topLeft,
+                              child: r.width > 48 && r.height > 32
+                                  ? FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.topLeft,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _OutlinedText(
+                                            text: r.item.label,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            tileColor: r.item.color,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          _OutlinedText(
+                                            text: r.item.valueLabel,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            strokeWidth: 2.0,
+                                            tileColor: r.item.color,
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : null,
+                            ),
                           ),
-                          padding: const EdgeInsets.all(6),
-                          alignment: Alignment.topLeft,
-                          child: r.width > 48 && r.height > 32
-                              ? FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.topLeft,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _OutlinedText(
-                                        text: r.item.label,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        tileColor: r.item.color,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      _OutlinedText(
-                                        text: r.item.valueLabel,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        strokeWidth: 2.0,
-                                        tileColor: r.item.color,
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : null,
                         ),
-                      ),
-                    ),
+                      );
+
+                      final tooSmall = r.width <= 48 || r.height <= 32;
+                      if (!tooSmall) return mouseChild;
+
+                      return Tooltip(
+                        waitDuration: const Duration(milliseconds: 400),
+                        padding: EdgeInsets.zero,
+                        decoration: const BoxDecoration(
+                          color: Colors.transparent,
+                        ),
+                        richMessage: WidgetSpan(
+                          child: ChartTooltipBody(
+                            title: r.item.label,
+                            fill: colors.surfaceElevated,
+                            accent: r.item.color,
+                            rows: [(r.item.valueLabel, '')],
+                          ),
+                        ),
+                        child: mouseChild,
+                      );
+                    },
                   ),
                 ),
             ],

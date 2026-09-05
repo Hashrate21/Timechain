@@ -389,12 +389,16 @@ class ActualTemplatesNotifier extends AsyncNotifier<List<ActualTemplate>> {
     await refresh();
   }
 
+  Future<void> updateTemplate(ActualTemplate t) async {
+    await ref.read(actualTemplateRepositoryProvider).update(t);
+    await refresh();
+  }
+
   Future<void> remove(String id) async {
     await ref.read(actualTemplateRepositoryProvider).delete(id);
     await refresh();
   }
 }
-
 // ========== PROJECTION ENGINE ==========
 
 final projectionServiceProvider = Provider<ProjectionService>((ref) {

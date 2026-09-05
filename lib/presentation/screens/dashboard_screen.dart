@@ -152,6 +152,7 @@ class DashboardScreen extends ConsumerWidget {
                 double projectedIncome = 0;
                 double projectedExpense = 0;
                 double unpaidExpense = 0;
+                double unpaidSavings = 0;
                 double projectedExpenseFixed = 0;
                 double projectedExpenseVariable = 0;
                 double unpaidExpenseFixed = 0;
@@ -167,7 +168,7 @@ class DashboardScreen extends ConsumerWidget {
                   if (occ.type == TransactionType.income) {
                     projectedIncome += occ.amount;
                   } else if (isSavings) {
-                    // Outflow still hits projected balance below.
+                    if (!isPaid) unpaidSavings += occ.amount;
                   } else {
                     projectedExpense += occ.amount;
                     if (nature == CostNature.fixed) {
@@ -210,7 +211,8 @@ class DashboardScreen extends ConsumerWidget {
                   }
                 }
 
-                final remaining = unpaidIncome - unpaidExpense;
+                final remaining = unpaidIncome - unpaidExpense - unpaidSavings;
+                final paidExpense = projectedExpense - unpaidExpense;
                 final safeToSpend = projectedBalance - safety;
                 final upcoming =
                     occurrences
@@ -447,16 +449,11 @@ class DashboardScreen extends ConsumerWidget {
                           const SizedBox(width: 16),
                           Expanded(
                             child: _SummaryCard(
-                              title: 'Remaining',
-                              value: money(remaining),
-                              icon: Icons.account_balance_wallet_rounded,
-                              valueColor: remaining >= 0
-                                  ? colors.successColor
-                                  : colors.dangerColor,
-                              iconTooltip:
-                                  'Unpaid income minus unpaid living-cost expenses still in this range. '
-                                  'Savings excluded from this card. Skipped excluded. Not the same as Safe to Spend '
-                                  '(which also applies starting balance, unpaid savings outflows, and the safety buffer).',
+                              title: 'Paid',
+                              value: money(paidExpense),
+                              icon: Icons.check_circle_outline_rounded,
+                              valueColor: colors.textPrimary,
+                              iconTooltip: 'Living-cost expenses marked Paid. Savings excluded. Skipped excluded.',
                             ),
                           ),
                         ],
@@ -500,12 +497,14 @@ class DashboardScreen extends ConsumerWidget {
                                 ),
                                 Expanded(
                                   child: _BalanceTile(
-                                    label: 'Projected balance',
-                                    value: money(projectedBalance),
-                                    color: projectedBalance >= 0
-                                        ? colors.primary
+                                    label: 'Remaining',
+                                    value: money(remaining),
+                                    color: remaining >= 0
+                                        ? colors.successColor
                                         : colors.dangerColor,
-                                    tooltip: 'Starting balance + unpaid income − unpaid expenses and savings still ahead in the range.',
+                                    tooltip:
+                                        'Unpaid income minus unpaid expenses and savings still ahead. '
+                                        'Current + Remaining = Projected balance.',
                                   ),
                                 ),
                                 Container(
@@ -515,10 +514,12 @@ class DashboardScreen extends ConsumerWidget {
                                 ),
                                 Expanded(
                                   child: _BalanceTile(
-                                    label: 'Safety buffer',
-                                    value: money(safety),
-                                    color: colors.textSecondary,
-                                    tooltip: 'Reserve amount from Settings. Subtracted from Projected balance to get Safe to Spend.',
+                                    label: 'Projected balance',
+                                    value: money(projectedBalance),
+                                    color: projectedBalance >= 0
+                                        ? colors.primary
+                                        : colors.dangerColor,
+                                    tooltip: 'Current + unpaid income − unpaid expenses and savings.',
                                   ),
                                 ),
                                 Container(
@@ -533,7 +534,8 @@ class DashboardScreen extends ConsumerWidget {
                                     color: safeToSpend >= 0
                                         ? colors.cyan
                                         : colors.dangerColor,
-                                    tooltip: 'Projected balance minus safety buffer — what you can still spend while staying above the buffer.',
+                                    tooltip:
+                                        'Projected balance minus the ${money(safety)} safety buffer (Settings).',
                                   ),
                                 ),
                               ],

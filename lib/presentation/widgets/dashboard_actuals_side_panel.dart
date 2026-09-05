@@ -11,6 +11,21 @@ import '../providers/app_providers.dart';
 class DashboardActualsSidePanel extends ConsumerWidget {
   const DashboardActualsSidePanel({super.key});
 
+  static const _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
@@ -20,8 +35,17 @@ class DashboardActualsSidePanel extends ConsumerWidget {
         ref.watch(settingsProvider).valueOrNull ?? const AppSettings();
     String money(double v) => formatMoneyFromSettings(v, settings);
 
-    final now = DateTime.now();
-
+    final range = ref.watch(actualsDashboardRangeProvider);
+    final monthStart = DateTime(range.start.year, range.start.month, 1);
+    final nowMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+    final canForward = monthStart.isBefore(nowMonth);
+    final sameMonth =
+        range.start.year == range.end.year &&
+        range.start.month == range.end.month;
+    final monthLabel = sameMonth
+        ? '${_monthNames[range.start.month - 1]} ${range.start.year}'
+        : '${_monthNames[range.start.month - 1]} ${range.start.day}  →  '
+              '${_monthNames[range.end.month - 1]} ${range.end.day}, ${range.end.year}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 28, 24, 16),
       child: categoriesAsync.when(
@@ -30,10 +54,10 @@ class DashboardActualsSidePanel extends ConsumerWidget {
             data: (transactions) {
               final nameById = {for (final c in categories) c.id: c.name};
 
-              // Expense actuals this calendar month, non-transfer categories
               final monthTx = transactions.where((t) {
                 if (t.type != TransactionType.expense) return false;
-                if (t.date.year != now.year || t.date.month != now.month) {
+                final d = DateTime(t.date.year, t.date.month, t.date.day);
+                if (d.isBefore(range.start) || d.isAfter(range.end)) {
                   return false;
                 }
                 return true;
@@ -44,7 +68,6 @@ class DashboardActualsSidePanel extends ConsumerWidget {
                 byCat.putIfAbsent(t.categoryId, () => []).add(t);
               }
 
-              // Exclude single-txn categories; rank by total spend
               final ranked = <_CatSpend>[];
               for (final entry in byCat.entries) {
                 final list = entry.value;
@@ -74,18 +97,44 @@ class DashboardActualsSidePanel extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Top spending',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.15,
-                          color: colors.siderail,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Top spending',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.15,
+                                color: colors.siderail,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Previous month',
+                            onPressed: () => _shiftMonth(ref, -1),
+                            icon: const Icon(
+                              Icons.chevron_left_rounded,
+                              size: 20,
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Next month',
+                            onPressed: canForward
+                                ? () => _shiftMonth(ref, 1)
+                                : null,
+                            icon: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'This month',
+                        monthLabel,
                         style: TextStyle(
                           fontSize: 14,
                           color: colors.textSecondary,
@@ -121,6 +170,30 @@ class DashboardActualsSidePanel extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
       ),
+    );
+  }
+
+  void _shiftMonth(WidgetRef ref, int delta) {
+    final range = ref.read(actualsDashboardRangeProvider);
+    final from = DateTime(range.start.year, range.start.month + delta, 1);
+    final now = DateTime.now();
+    final cap = DateTime(now.year, now.month, 1);
+    if (from.isAfter(cap)) return;
+    final end = DateTime(from.year, from.month + 1, 0);
+    if (from.year == now.year && from.month == now.month) {
+      ref.read(actualsRangeModeProvider.notifier).state =
+          ActualsRangeMode.thisMonth;
+      return;
+    }
+    if (from.year == now.year && from.month == now.month - 1) {
+      ref.read(actualsRangeModeProvider.notifier).state =
+          ActualsRangeMode.lastMonth;
+      return;
+    }
+    ref.read(actualsRangeModeProvider.notifier).state = ActualsRangeMode.custom;
+    ref.read(actualsCustomRangeProvider.notifier).state = DateTimeRange(
+      start: from,
+      end: end,
     );
   }
 

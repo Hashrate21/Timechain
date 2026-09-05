@@ -3,14 +3,14 @@ import '../../domain/entities/app_settings.dart';
 const freeColorSchemes = <AppColorScheme>{
   AppColorScheme.defaultBlue,
   AppColorScheme.azeroth,
-  AppColorScheme.neonNights,
-  AppColorScheme.neutral,
   AppColorScheme.modern,
+  AppColorScheme.neonNights,
+  AppColorScheme.sky,
+  AppColorScheme.neutral,
 };
 
 /// code (uppercase) → scheme
 const themeUnlockCodes = <String, AppColorScheme>{
-  'SKY': AppColorScheme.sky,
   'BITCOIN': AppColorScheme.orange,
 };
 
@@ -31,11 +31,11 @@ bool isSchemeUnlocked(AppColorScheme scheme, Set<AppColorScheme> unlocked) {
 const schemeCycleOrder = <AppColorScheme>[
   AppColorScheme.defaultBlue,
   AppColorScheme.azeroth,
+  AppColorScheme.modern,
   AppColorScheme.neonNights,
+  AppColorScheme.sky,
   AppColorScheme.neutral,
   // unlockables can sit here too; visibleSchemes still filters
-  AppColorScheme.sky,
-  AppColorScheme.modern,
   AppColorScheme.orange,
 ];
 

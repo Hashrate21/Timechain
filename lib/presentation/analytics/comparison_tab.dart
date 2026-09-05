@@ -142,14 +142,16 @@ class ComparisonTab extends StatelessWidget {
                         SizedBox(
                           width: 90,
                           child: Text(
-                            money0(r.actual),
+                            r.actual.abs() < 0.005 ? '—' : money0(r.actual),
                             textAlign: TextAlign.right,
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: overBudget || overPlan
-                                  ? AppColors.danger
-                                  : null,
+                              color: r.actual.abs() < 0.005
+                                  ? colors.textSecondary
+                                  : (overBudget || overPlan
+                                        ? AppColors.danger
+                                        : null),
                             ),
                           ),
                         ),
@@ -165,6 +167,72 @@ class ComparisonTab extends StatelessWidget {
                     ),
                   );
                 }),
+              const SizedBox(height: 6),
+              Divider(height: 1, color: colors.border),
+              const SizedBox(height: 10),
+              Builder(
+                builder: (_) {
+                  final totP = combinedRows.fold<double>(
+                    0,
+                    (s, r) => s + r.projected,
+                  );
+                  final totA = combinedRows.fold<double>(
+                    0,
+                    (s, r) => s + r.actual,
+                  );
+                  final totB = combinedRows.fold<double>(
+                    0,
+                    (s, r) => s + r.budget,
+                  );
+                  return Row(
+                    children: [
+                      const Expanded(
+                        flex: 3,
+                        child: Text(
+                          'Total',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 90,
+                        child: Text(
+                          totP > 0 ? money0(totP) : '—',
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 90,
+                        child: Text(
+                          totA.abs() < 0.005 ? '—' : money0(totA),
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 90,
+                        child: Text(
+                          totB > 0 ? money0(totB) : '—',
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ),

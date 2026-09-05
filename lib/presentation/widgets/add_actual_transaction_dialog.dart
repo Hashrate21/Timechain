@@ -225,6 +225,54 @@ class _AddActualTransactionDialogState
     }
   }
 
+  Future<void> _updateTemplate() async {
+    final id = _appliedTemplateId;
+    if (id == null || isTransfer) return;
+    if (_selectedAccountId == null || _selectedCategoryId == null) return;
+    final amount = double.tryParse(_amountController.text);
+    if (amount == null) return;
+    final desc = _nameController.text.trim();
+    if (desc.isEmpty) return;
+
+    final all = ref.read(actualTemplatesProvider).valueOrNull ?? [];
+    ActualTemplate? current;
+    for (final t in all) {
+      if (t.id == id) current = t;
+    }
+    if (current == null) return;
+
+    await ref
+        .read(actualTemplatesProvider.notifier)
+        .updateTemplate(
+          ActualTemplate(
+            id: current.id,
+            name: current.name,
+            description: desc,
+            amount: amount,
+            type: _type,
+            categoryId: _selectedCategoryId!,
+            accountId: _selectedAccountId!,
+            notes: current.notes,
+            sortOrder: current.sortOrder,
+            createdAt: current.createdAt,
+          ),
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Template "${current.name}" updated')),
+    );
+  }
+
+  Future<void> _deleteTemplate() async {
+    final id = _appliedTemplateId;
+    if (id == null) return;
+    await ref.read(actualTemplatesProvider.notifier).remove(id);
+    if (!mounted) return;
+    setState(() => _appliedTemplateId = null);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Template deleted')));
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -343,13 +391,33 @@ class _AddActualTransactionDialogState
                             ),
                             Align(
                               alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: _saveAsTemplate,
-                                icon: const Icon(
-                                  Icons.bookmark_add_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Save as template'),
+                              child: Wrap(
+                                spacing: 8,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: _saveAsTemplate,
+                                    icon: const Icon(
+                                      Icons.bookmark_add_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Save as template'),
+                                  ),
+                                  if (_appliedTemplateId != null) ...[
+                                    TextButton(
+                                      onPressed: _updateTemplate,
+                                      child: const Text('Update template'),
+                                    ),
+                                    TextButton(
+                                      onPressed: _deleteTemplate,
+                                      child: Text(
+                                        'Delete',
+                                        style: TextStyle(
+                                          color: colors.dangerColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                             const SizedBox(height: 8),

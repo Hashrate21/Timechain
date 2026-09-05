@@ -4,6 +4,9 @@ import '../../core/theme/app_colors.dart';
 import '../../domain/entities/app_settings.dart';
 import '../widgets/category_treemap.dart';
 import 'analytics_shared.dart';
+import '../../domain/entities/actual_transaction.dart';
+
+import '../../core/utils/chart_tooltip.dart';
 
 class ActivityTab extends StatefulWidget {
   final String monthLabel;
@@ -21,6 +24,7 @@ class ActivityTab extends StatefulWidget {
   // Spending detail
   final List<DetailCatOption> detailCategoryOptions;
   final List<DescSlice> Function(String? catId) slicesFor;
+  final List<ActualTransaction> Function(String? catId, String sliceId) rowsFor;
 
   // Net transfers
   final List<NetTransferRow> netRows;
@@ -41,6 +45,7 @@ class ActivityTab extends StatefulWidget {
     required this.spent,
     required this.detailCategoryOptions,
     required this.slicesFor,
+    required this.rowsFor,
     required this.netRows,
     required this.trendMonthLabels,
     required this.topTrends,
@@ -254,6 +259,7 @@ class _ActivityTabState extends State<ActivityTab> {
           detailCategoryOptions: widget.detailCategoryOptions,
           spent: widget.spent,
           slicesFor: widget.slicesFor,
+          rowsFor: widget.rowsFor,
           money: widget.money,
           money0: widget.money0,
           leftCatId: _detailLeftCatId,
@@ -298,6 +304,7 @@ class _ActivityTabState extends State<ActivityTab> {
           _CategoryTrendsCard(
             appMode: widget.appMode,
             trendMonthLabels: widget.trendMonthLabels,
+            money0: widget.money0,
             topTrends: widget.topTrends,
             hiddenTrendIds: _hiddenTrendIds,
             isDark: widget.isDark,
@@ -327,6 +334,7 @@ class _SpendingDetailCard extends StatelessWidget {
   final List<DetailCatOption> detailCategoryOptions;
   final Map<String, double> spent;
   final List<DescSlice> Function(String? catId) slicesFor;
+  final List<ActualTransaction> Function(String? catId, String sliceId) rowsFor;
   final String Function(double) money;
   final String Function(double) money0;
   final String? leftCatId;
@@ -347,6 +355,7 @@ class _SpendingDetailCard extends StatelessWidget {
     required this.detailCategoryOptions,
     required this.spent,
     required this.slicesFor,
+    required this.rowsFor,
     required this.money,
     required this.money0,
     required this.leftCatId,
@@ -442,7 +451,7 @@ class _SpendingDetailCard extends StatelessWidget {
                   style: TextStyle(fontSize: 14, color: colors.textSecondary),
                 ),
               )
-            else
+            else ...[
               DescRankedBars(
                 slices: slices,
                 total: catTotal,
@@ -452,6 +461,15 @@ class _SpendingDetailCard extends StatelessWidget {
                 onHover: onHover,
                 onTap: onTap,
               ),
+              if (selected != null) ...[
+                const SizedBox(height: 10),
+                ..._txLines(
+                  colors: colors,
+                  rows: rowsFor(catId, selected),
+                  money: money,
+                ),
+              ],
+            ],
           ],
         ),
       );
@@ -526,6 +544,57 @@ class _SpendingDetailCard extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _txLines({
+    required AppColors colors,
+    required List<ActualTransaction> rows,
+    required String Function(double) money,
+  }) {
+    if (rows.isEmpty) {
+      return [
+        Text(
+          'No transactions',
+          style: TextStyle(fontSize: 12, color: colors.textSecondary),
+        ),
+      ];
+    }
+    return [
+      for (final t in rows)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 40,
+                child: Text(
+                  '${t.date.month.toString().padLeft(2, '0')}/${t.date.day.toString().padLeft(2, '0')}',
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  t.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Text(
+                money(t.amount),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.dangerColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
 }
 
 class _NetTransfersCard extends StatelessWidget {
@@ -584,13 +653,16 @@ class _NetTransfersCard extends StatelessWidget {
   }
 }
 
-class _CategoryTrendsCard extends StatelessWidget {
+enum _TrendView { line, stack, table }
+
+class _CategoryTrendsCard extends StatefulWidget {
   final AppMode appMode;
   final List<String> trendMonthLabels;
   final List<CategoryTrend> topTrends;
   final Set<String> hiddenTrendIds;
   final bool isDark;
   final ValueChanged<String> onToggle;
+  final String Function(double) money0;
 
   const _CategoryTrendsCard({
     required this.appMode,
@@ -599,48 +671,80 @@ class _CategoryTrendsCard extends StatelessWidget {
     required this.hiddenTrendIds,
     required this.isDark,
     required this.onToggle,
+    required this.money0,
   });
+
+  @override
+  State<_CategoryTrendsCard> createState() => _CategoryTrendsCardState();
+}
+
+class _CategoryTrendsCardState extends State<_CategoryTrendsCard> {
+  _TrendView _view = _TrendView.line;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final visible = [
+      for (final t in widget.topTrends)
+        if (!widget.hiddenTrendIds.contains(t.id)) t,
+    ];
 
     return AnalyticsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Category Trends',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              const Text(
+                'Category Trends',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 16),
+              _TrendViewToggle(
+                view: _view,
+                onChanged: (v) => setState(() => _view = v),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
-            appMode == AppMode.projection
+            widget.appMode == AppMode.projection
                 ? 'Top categories by budget (6 months)'
                 : 'Actual spending by category (6 months)',
             style: TextStyle(fontSize: 14, color: colors.textSecondary),
           ),
           const SizedBox(height: 20),
-          if (topTrends.isEmpty)
+          if (widget.topTrends.isEmpty)
             Text(
               'Not enough data yet',
               style: TextStyle(color: colors.textSecondary),
             )
           else ...[
-            SizedBox(
-              height: 220,
-              child: CategoryTrendsChart(
-                monthLabels: trendMonthLabels,
-                trends: [
-                  for (final t in topTrends)
-                    if (!hiddenTrendIds.contains(t.id)) t,
-                ],
-                isDark: isDark,
+            if (_view == _TrendView.line)
+              SizedBox(
+                height: 220,
+                child: CategoryTrendsChart(
+                  monthLabels: widget.trendMonthLabels,
+                  trends: visible,
+                  isDark: widget.isDark,
+                ),
+              )
+            else if (_view == _TrendView.stack)
+              _CategoryStackChart(
+                monthLabels: widget.trendMonthLabels,
+                trends: visible,
+                isDark: widget.isDark,
+                money0: widget.money0,
+              )
+            else
+              _CategoryTrendTable(
+                monthLabels: widget.trendMonthLabels,
+                trends: visible,
+                money0: widget.money0,
               ),
-            ),
             const SizedBox(height: 16),
             Text(
-              'Tap a category to show or hide its line',
+              'Tap a category to show or hide',
               style: TextStyle(fontSize: 11, color: colors.textSecondary),
             ),
             const SizedBox(height: 10),
@@ -648,12 +752,12 @@ class _CategoryTrendsCard extends StatelessWidget {
               spacing: 16,
               runSpacing: 8,
               children: [
-                for (final t in topTrends)
+                for (final t in widget.topTrends)
                   InkWell(
-                    onTap: () => onToggle(t.id),
+                    onTap: () => widget.onToggle(t.id),
                     borderRadius: BorderRadius.circular(6),
                     child: Opacity(
-                      opacity: hiddenTrendIds.contains(t.id) ? 0.35 : 1,
+                      opacity: widget.hiddenTrendIds.contains(t.id) ? 0.35 : 1,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -670,7 +774,7 @@ class _CategoryTrendsCard extends StatelessWidget {
                             t.name,
                             style: TextStyle(
                               fontSize: 13,
-                              decoration: hiddenTrendIds.contains(t.id)
+                              decoration: widget.hiddenTrendIds.contains(t.id)
                                   ? TextDecoration.lineThrough
                                   : null,
                             ),
@@ -682,6 +786,315 @@ class _CategoryTrendsCard extends StatelessWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TrendViewToggle extends StatelessWidget {
+  final _TrendView view;
+  final ValueChanged<_TrendView> onChanged;
+
+  const _TrendViewToggle({required this.view, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    Widget chip(String label, _TrendView v) {
+      final on = view == v;
+      return GestureDetector(
+        onTap: () => onChanged(v),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: on ? colors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: on ? Colors.white : colors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          chip('Line', _TrendView.line),
+          chip('Stack', _TrendView.stack),
+          chip('Table', _TrendView.table),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryStackChart extends StatelessWidget {
+  final List<String> monthLabels;
+  final List<CategoryTrend> trends;
+  final bool isDark;
+  final String Function(double) money0;
+
+  const _CategoryStackChart({
+    required this.monthLabels,
+    required this.trends,
+    required this.isDark,
+    required this.money0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    if (trends.isEmpty || monthLabels.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    double maxTotal = 0;
+    final totals = <double>[];
+    for (var m = 0; m < monthLabels.length; m++) {
+      var sum = 0.0;
+      for (final t in trends) {
+        if (m < t.monthly.length) sum += t.monthly[m];
+      }
+      totals.add(sum);
+      if (sum > maxTotal) maxTotal = sum;
+    }
+    if (maxTotal <= 0) maxTotal = 1;
+
+    return Column(
+      children: [
+        for (var m = 0; m < monthLabels.length; m++) ...[
+          if (m > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  monthLabels[m],
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Builder(
+                  builder: (context) {
+                    return Tooltip(
+                      waitDuration: const Duration(milliseconds: 400),
+                      padding: EdgeInsets.zero,
+                      decoration: const BoxDecoration(
+                        color: Colors.transparent,
+                      ),
+                      richMessage: WidgetSpan(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: ChartTooltipStyle.box(
+                            fill: colors.surfaceElevated,
+                            border: colors.border,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                monthLabels[m],
+                                style: ChartTooltipStyle.text(
+                                  colors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Table(
+                                defaultColumnWidth:
+                                    const IntrinsicColumnWidth(),
+                                children: [
+                                  for (final t in trends)
+                                    if (m < t.monthly.length &&
+                                        t.monthly[m] > 0.005)
+                                      TableRow(
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 16,
+                                              top: 1,
+                                              bottom: 1,
+                                            ),
+                                            child: Text(
+                                              t.name,
+                                              style: ChartTooltipStyle.text(
+                                                t.color,
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            money0(t.monthly[m]),
+                                            textAlign: TextAlign.right,
+                                            style: ChartTooltipStyle.text(
+                                              t.color,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                  TableRow(
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 16,
+                                          top: 1,
+                                          bottom: 1,
+                                        ),
+                                        child: Text(
+                                          'Total',
+                                          style: ChartTooltipStyle.text(
+                                            colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        money0(totals[m]),
+                                        textAlign: TextAlign.right,
+                                        style: ChartTooltipStyle.text(
+                                          colors.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: SizedBox(
+                          height: 22,
+                          child: LayoutBuilder(
+                            builder: (context, box) {
+                              final track = box.maxWidth;
+                              return Stack(
+                                children: [
+                                  ColoredBox(
+                                    color: colors.border.withValues(
+                                      alpha: 0.25,
+                                    ),
+                                    child: const SizedBox.expand(),
+                                  ),
+                                  Row(
+                                    children: [
+                                      for (final t in trends)
+                                        if (m < t.monthly.length &&
+                                            t.monthly[m] > 0.005)
+                                          SizedBox(
+                                            width:
+                                                track *
+                                                (t.monthly[m] / maxTotal),
+                                            height: 22,
+                                            child: ColoredBox(color: t.color),
+                                          ),
+                                    ],
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 52,
+                child: Text(
+                  money0(totals[m]),
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CategoryTrendTable extends StatelessWidget {
+  final List<String> monthLabels;
+  final List<CategoryTrend> trends;
+  final String Function(double) money0;
+
+  const _CategoryTrendTable({
+    required this.monthLabels,
+    required this.trends,
+    required this.money0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        headingRowHeight: 36,
+        dataRowMinHeight: 32,
+        dataRowMaxHeight: 36,
+        columnSpacing: 16,
+        columns: [
+          const DataColumn(label: Text('Month')),
+          for (final t in trends)
+            DataColumn(
+              numeric: true,
+              label: Text(t.name, style: TextStyle(color: t.color)),
+            ),
+          const DataColumn(numeric: true, label: Text('Total')),
+        ],
+        rows: [
+          for (var m = 0; m < monthLabels.length; m++)
+            DataRow(
+              cells: [
+                DataCell(Text(monthLabels[m])),
+                for (final t in trends)
+                  DataCell(
+                    Text(
+                      money0(m < t.monthly.length ? t.monthly[m] : 0),
+                      style: TextStyle(color: colors.textPrimary),
+                    ),
+                  ),
+                DataCell(
+                  Text(
+                    money0(
+                      trends.fold<double>(
+                        0,
+                        (s, t) => s + (m < t.monthly.length ? t.monthly[m] : 0),
+                      ),
+                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );

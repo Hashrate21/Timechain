@@ -15,9 +15,26 @@ import '../../core/utils/category_color.dart';
 class CategoriesScreen extends ConsumerWidget {
   const CategoriesScreen({super.key});
 
+  static const _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
+    final month = ref.watch(analyticsMonthProvider);
+    final ym = '${month.year}-${month.month.toString().padLeft(2, '0')}';
     final categoriesAsync = ref.watch(categoriesProvider);
     final transactionsAsync = ref.watch(actualTransactionsProvider);
     final templatesAsync = ref.watch(projectedTransactionsProvider);
@@ -26,7 +43,10 @@ class CategoriesScreen extends ConsumerWidget {
     final paidIdsAsync = ref.watch(paidOccurrenceIdsProvider);
     final skippedIds =
         ref.watch(skippedOccurrenceIdsProvider).valueOrNull ?? <String>{};
-    final budgetsAsync = ref.watch(currentMonthCategoryBudgetsProvider);
+    final budgetsAsync = ref.watch(categoryBudgetsProvider(ym));
+    final lastAllowed = DateTime(DateTime.now().year, DateTime.now().month + 1);
+    final canForward = DateTime(month.year, month.month).isBefore(lastAllowed);
+    final monthLabel = '${_monthNames[month.month - 1]} ${month.year}';
 
     return Column(
       children: [
@@ -34,6 +54,59 @@ class CategoriesScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(32, 8, 32, 16),
           child: Row(
             children: [
+              IconButton(
+                tooltip: 'Previous month',
+                onPressed: () {
+                  final m = ref.read(analyticsMonthProvider);
+                  ref.read(analyticsMonthProvider.notifier).state = DateTime(
+                    m.year,
+                    m.month - 1,
+                  );
+                },
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              Text(
+                monthLabel,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Next month',
+                onPressed: canForward
+                    ? () {
+                        final m = ref.read(analyticsMonthProvider);
+                        ref.read(analyticsMonthProvider.notifier).state =
+                            DateTime(m.year, m.month + 1);
+                      }
+                    : null,
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Reset Category budgets',
+                onSelected: (v) async {
+                  final repo = ref.read(categoryBudgetRepositoryProvider);
+                  if (v == 'clear') {
+                    await repo.clearMonth(ym);
+                  } else if (v == 'recopy') {
+                    await repo.recopyMonth(ym);
+                  }
+                  ref.invalidate(categoryBudgetsProvider(ym));
+                  ref.invalidate(currentMonthCategoryBudgetsProvider);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'clear',
+                    child: Text('Clear Sets (use projection)'),
+                  ),
+                  PopupMenuItem(
+                    value: 'recopy',
+                    child: Text('Re-copy previous month'),
+                  ),
+                ],
+              ),
+              const Spacer(),
               const Spacer(),
               ElevatedButton.icon(
                 onPressed: () {
@@ -68,9 +141,16 @@ class CategoriesScreen extends ConsumerWidget {
                     data: (transactions) {
                       return templatesAsync.when(
                         data: (templates) {
-                          final now = DateTime.now();
-                          final monthStart = DateTime(now.year, now.month, 1);
-                          final monthEnd = DateTime(now.year, now.month + 1, 0);
+                          final monthStart = DateTime(
+                            month.year,
+                            month.month,
+                            1,
+                          );
+                          final monthEnd = DateTime(
+                            month.year,
+                            month.month + 1,
+                            0,
+                          );
 
                           final occurrences = service.expand(
                             templates: templates,
@@ -90,8 +170,8 @@ class CategoriesScreen extends ConsumerWidget {
                           final spentByCategory = <String, double>{};
                           for (final t in transactions) {
                             if (t.type == TransactionType.expense &&
-                                t.date.year == now.year &&
-                                t.date.month == now.month) {
+                                t.date.year == month.year &&
+                                t.date.month == month.month) {
                               spentByCategory[t.categoryId] =
                                   (spentByCategory[t.categoryId] ?? 0) +
                                   t.amount;
@@ -203,8 +283,8 @@ class CategoriesScreen extends ConsumerWidget {
                                     const Spacer(),
                                     Text(
                                       appMode == AppMode.projection
-                                          ? 'Expenses are items marked Paid this month'
-                                          : 'Expenses are actual spending this month',
+                                          ? 'Expenses are items marked Paid in $monthLabel'
+                                          : 'Expenses are actual spending in $monthLabel',
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: colors.textSecondary,
@@ -223,6 +303,7 @@ class CategoriesScreen extends ConsumerWidget {
                                     manualBudget: budgets[c.id] ?? 0,
                                     useProjectionDefault: useProjectionDefault,
                                     fillIsActual: !usePaidFill,
+                                    yearMonth: ym,
                                   ),
                                 ),
                                 const SizedBox(height: 24),
@@ -236,8 +317,8 @@ class CategoriesScreen extends ConsumerWidget {
                                     const Spacer(),
                                     Text(
                                       appMode == AppMode.projection
-                                          ? 'Funded = items marked Paid this month'
-                                          : 'Funded = actual savings outflows this month',
+                                          ? 'Funded = items marked Paid in $monthLabel'
+                                          : 'Funded = actual savings outflows in $monthLabel',
                                       style: TextStyle(
                                         fontSize: 13,
                                         color: colors.textSecondary,
@@ -257,6 +338,7 @@ class CategoriesScreen extends ConsumerWidget {
                                     useProjectionDefault: useProjectionDefault,
                                     fillIsActual: !usePaidFill,
                                     treatOverAsDanger: false,
+                                    yearMonth: ym,
                                   ),
                                 ),
                                 const SizedBox(height: 24),
@@ -275,6 +357,7 @@ class CategoriesScreen extends ConsumerWidget {
                                     useProjectionDefault: false,
                                     fillIsActual: true,
                                     showProgress: false,
+                                    yearMonth: ym,
                                   ),
                                 ),
                                 const SizedBox(height: 24),
@@ -291,6 +374,7 @@ class CategoriesScreen extends ConsumerWidget {
                                     useProjectionDefault: false,
                                     fillIsActual: true,
                                     showProgress: false,
+                                    yearMonth: ym,
                                   ),
                                 ),
                               ],
@@ -342,6 +426,7 @@ class _CategoryCard extends ConsumerWidget {
   final bool fillIsActual;
   final bool showProgress;
   final bool treatOverAsDanger;
+  final String yearMonth;
 
   const _CategoryCard({
     required this.category,
@@ -349,6 +434,7 @@ class _CategoryCard extends ConsumerWidget {
     required this.projected,
     required this.manualBudget,
     required this.useProjectionDefault,
+    required this.yearMonth,
     this.fillIsActual = true,
     this.showProgress = true,
     this.treatOverAsDanger = true,
@@ -514,6 +600,7 @@ class _CategoryCard extends ConsumerWidget {
 
                     await repo.delete(category.id);
                     ref.invalidate(categoriesProvider);
+                    ref.invalidate(categoryBudgetsProvider(yearMonth));
                     ref.invalidate(currentMonthCategoryBudgetsProvider);
 
                     if (!context.mounted) return;

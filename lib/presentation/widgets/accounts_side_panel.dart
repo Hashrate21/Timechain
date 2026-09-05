@@ -79,7 +79,6 @@ class AccountsSidePanel extends ConsumerWidget {
                     AccountsChartRange.all => 'All',
                   };
 
-                  // External (untracked) nets for the same range
                   final externals = accounts
                       .where((a) => a.isUntracked && a.isActive)
                       .toList();
@@ -117,14 +116,12 @@ class AccountsSidePanel extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          money(net),
+                          money(_snap0(net)),
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
-                            color: net >= 0
-                                ? colors.successColor
-                                : colors.dangerColor,
+                            color: _signedColor(colors, net),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -142,15 +139,17 @@ class AccountsSidePanel extends ConsumerWidget {
                         _kv(
                           colors,
                           'Assets',
-                          money(assets),
-                          colors.successColor,
+                          money(_snap0(assets)),
+                          _signedColor(colors, assets),
                         ),
                         const SizedBox(height: 8),
                         _kv(
                           colors,
                           'Liabilities',
-                          money(liabilities),
-                          colors.dangerColor,
+                          money(_snap0(liabilities)),
+                          liabilities.abs() < 0.005
+                              ? colors.textPrimary
+                              : colors.dangerColor,
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -219,14 +218,12 @@ class AccountsSidePanel extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '${rangeDeltaTotal >= 0 ? '+' : ''}${money(rangeDeltaTotal)}',
+                          '${_snap0(rangeDeltaTotal) > 0 ? '+' : ''}${money(_snap0(rangeDeltaTotal))}',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
-                            color: rangeDeltaTotal >= 0
-                                ? colors.successColor
-                                : colors.dangerColor,
+                            color: _signedColor(colors, rangeDeltaTotal),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -267,21 +264,17 @@ class AccountsSidePanel extends ConsumerWidget {
                                     ),
                                   ),
                                   Text(
-                                    '${m.delta >= 0 ? '+' : ''}${money(m.delta)}',
+                                    '${_snap0(m.delta) > 0 ? '+' : ''}${money(_snap0(m.delta))}',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
-                                      color: m.delta >= 0
-                                          ? colors.successColor
-                                          : colors.dangerColor,
+                                      color: _signedColor(colors, m.delta),
                                     ),
                                   ),
                                 ],
                               ),
                             );
                           }),
-
-                        // ── External transfers (same range) ──
                         const SizedBox(height: 16),
                         Divider(height: 1, color: colors.border),
                         const SizedBox(height: 14),
@@ -329,15 +322,11 @@ class AccountsSidePanel extends ConsumerWidget {
                                     ),
                                   ),
                                   Text(
-                                    '${m.delta >= 0 ? '+' : ''}${money(m.delta)}',
+                                    '${_snap0(m.delta) > 0 ? '+' : ''}${money(_snap0(m.delta))}',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
-                                      color: m.delta == 0
-                                          ? colors.textSecondary
-                                          : m.delta > 0
-                                          ? colors.successColor
-                                          : colors.dangerColor,
+                                      color: _signedColor(colors, m.delta),
                                     ),
                                   ),
                                 ],
@@ -360,6 +349,14 @@ class AccountsSidePanel extends ConsumerWidget {
         error: (e, _) => Center(child: Text('$e')),
       ),
     );
+  }
+
+  double _snap0(double v) => v.abs() < 0.005 ? 0.0 : v;
+
+  Color _signedColor(AppColors colors, double v) {
+    final n = _snap0(v);
+    if (n == 0) return colors.textPrimary;
+    return n > 0 ? colors.successColor : colors.dangerColor;
   }
 
   Widget _kv(AppColors colors, String k, String v, Color vColor) {
@@ -429,8 +426,6 @@ class AccountsSidePanel extends ConsumerWidget {
     return balance - startBal;
   }
 
-  /// Net transfer amount for an account in [rangeStart, rangeEnd] (inclusive).
-  /// Only transfer legs are counted; sign is already stored on the leg.
   double _netTransfersForAccount({
     required String accountId,
     required List<ActualTransaction> transactions,

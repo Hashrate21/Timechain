@@ -6,6 +6,7 @@ import '../../core/utils/category_color.dart';
 import '../../domain/entities/account.dart';
 import '../../domain/entities/actual_transaction.dart';
 import '../../domain/entities/projected_transaction.dart';
+import '../../core/utils/chart_tooltip.dart';
 
 // ─── enums ───────────────────────────────────────────────────────────
 
@@ -441,10 +442,23 @@ class ProportionalBar extends StatelessWidget {
                   return f < 1 ? 1 : f;
                 }(),
                 child: Tooltip(
-                  message: total > 0
-                      ? '${s.name}: ${money0(s.amount)} (${(s.amount / total * 100).round()}%)'
-                      : '${s.name}: ${money0(s.amount)}',
-                  waitDuration: const Duration(milliseconds: 500),
+                  waitDuration: const Duration(milliseconds: 400),
+                  padding: EdgeInsets.zero,
+                  decoration: const BoxDecoration(color: Colors.transparent),
+                  richMessage: WidgetSpan(
+                    child: ChartTooltipBody(
+                      fill: AppColors.of(context).surfaceElevated,
+                      accent: s.color,
+                      rows: [
+                        (
+                          s.name,
+                          total > 0
+                              ? '${money0(s.amount)}  (${(s.amount / total * 100).round()}%)'
+                              : money0(s.amount),
+                        ),
+                      ],
+                    ),
+                  ),
                   child: MouseRegion(
                     onEnter: (_) => onHover(s.id),
                     onExit: (_) => onHover(null),
@@ -584,6 +598,12 @@ class RankedSpendBars extends StatelessWidget {
           enabled: true,
           handleBuiltInTouches: true,
           touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => AppColors.of(context).surfaceElevated,
+            tooltipBorder: BorderSide(
+              color: colors.border,
+              width: ChartTooltipStyle.borderWidth,
+            ),
+            tooltipRoundedRadius: ChartTooltipStyle.radius,
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               if (groupIndex < 0 || groupIndex >= segments.length) {
                 return null;
@@ -592,11 +612,7 @@ class RankedSpendBars extends StatelessWidget {
               final pct = total > 0 ? (s.amount / total * 100).round() : 0;
               return BarTooltipItem(
                 '${s.name}\n${money0(s.amount)}  ($pct%)',
-                TextStyle(
-                  color: s.color,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
+                ChartTooltipStyle.text(s.color),
               );
             },
           ),
@@ -748,13 +764,29 @@ class DescRankedBars extends StatelessWidget {
       children: [
         for (final s in slices)
           Tooltip(
-            waitDuration: const Duration(milliseconds: 500),
-            message: s.id == '__other__' && s.otherParts.isNotEmpty
-                ? s.otherParts
-                      .map((p) => '${p.label}: ${money0(p.amount)}')
-                      .join('\n')
-                : '${s.label}\n${money0(s.amount)}'
-                      '${total > 0 ? ' (${(s.amount / total * 100).round()}%)' : ''}',
+            waitDuration: const Duration(milliseconds: 400),
+            padding: EdgeInsets.zero,
+            decoration: const BoxDecoration(color: Colors.transparent),
+            richMessage: WidgetSpan(
+              child: ChartTooltipBody(
+                title: s.id == '__other__' ? 'Other' : s.label,
+                fill: colors.surfaceElevated,
+                accent: s.color,
+                rows: s.id == '__other__' && s.otherParts.isNotEmpty
+                    ? [
+                        for (final p in s.otherParts)
+                          (p.label, money0(p.amount)),
+                      ]
+                    : [
+                        (
+                          money0(s.amount),
+                          total > 0
+                              ? '${(s.amount / total * 100).round()}%'
+                              : '',
+                        ),
+                      ],
+              ),
+            ),
             child: MouseRegion(
               onEnter: (_) => onHover(s.id),
               onExit: (_) => onHover(null),
@@ -883,6 +915,12 @@ class CategoryTrendsChart extends StatelessWidget {
         lineTouchData: LineTouchData(
           enabled: true,
           touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => colors.surfaceElevated,
+            tooltipBorder: BorderSide(
+              color: colors.border,
+              width: ChartTooltipStyle.borderWidth,
+            ),
+            tooltipRoundedRadius: ChartTooltipStyle.radius,
             getTooltipItems: (spots) {
               return spots.map((s) {
                 final idx = s.barIndex;
@@ -890,11 +928,7 @@ class CategoryTrendsChart extends StatelessWidget {
                 final trend = trends[idx];
                 return LineTooltipItem(
                   '${trend.name}\n${s.y.toStringAsFixed(0)}',
-                  TextStyle(
-                    color: trend.color,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
+                  ChartTooltipStyle.text(trend.color),
                 );
               }).toList();
             },
@@ -1002,18 +1036,21 @@ class ProjectedActualChart extends StatelessWidget {
         barTouchData: BarTouchData(
           enabled: true,
           touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => colors.surfaceElevated,
+            tooltipBorder: BorderSide(
+              color: colors.border,
+              width: ChartTooltipStyle.borderWidth,
+            ),
+            tooltipRoundedRadius: ChartTooltipStyle.radius,
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final m = months[group.x.toInt()];
               final isProjected = rodIndex == 0;
               final value = isProjected ? m.projected : m.actual;
               final name = isProjected ? 'Projected' : 'Actual';
+              final c = isProjected ? colors.primary : const Color(0xFFF59E0B);
               return BarTooltipItem(
                 '$name\n${value.toStringAsFixed(0)}',
-                const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
+                ChartTooltipStyle.text(c),
               );
             },
           ),
@@ -1241,6 +1278,12 @@ class FvHistoryChart extends StatelessWidget {
               barTouchData: BarTouchData(
                 enabled: true,
                 touchTooltipData: BarTouchTooltipData(
+                  getTooltipColor: (_) => colors.surfaceElevated,
+                  tooltipBorder: BorderSide(
+                    color: colors.border,
+                    width: ChartTooltipStyle.borderWidth,
+                  ),
+                  tooltipRoundedRadius: ChartTooltipStyle.radius,
                   getTooltipItem: (group, groupIndex, rod, rodIndex) {
                     if (groupIndex < 0 || groupIndex >= months.length) {
                       return null;
@@ -1252,11 +1295,7 @@ class FvHistoryChart extends StatelessWidget {
                       'Variable ${money0(m.variable)}\n'
                       'Savings ${money0(m.savings)}\n'
                       'Total ${money0(m.total)}',
-                      const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
+                      ChartTooltipStyle.text(colors.textPrimary),
                     );
                   },
                 ),
@@ -1392,12 +1431,21 @@ class NetTransfersChart extends StatelessWidget {
       children: [
         for (final r in rows)
           Tooltip(
-            waitDuration: const Duration(milliseconds: 500),
-            message:
-                '${r.name}${r.isUntracked ? ' · untracked' : ''}\n'
-                'In  ${money(r.inflow)}\n'
-                'Out ${money(r.outflow)}\n'
-                'Net ${money(r.net)}',
+            waitDuration: const Duration(milliseconds: 400),
+            padding: EdgeInsets.zero,
+            decoration: const BoxDecoration(color: Colors.transparent),
+            richMessage: WidgetSpan(
+              child: ChartTooltipBody(
+                title: r.isUntracked ? '${r.name} · untracked' : r.name,
+                fill: colors.surfaceElevated,
+                accent: r.net >= 0 ? colors.successColor : colors.dangerColor,
+                rows: [
+                  ('In', money(r.inflow)),
+                  ('Out', money(r.outflow)),
+                  ('Net', money(r.net)),
+                ],
+              ),
+            ),
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(

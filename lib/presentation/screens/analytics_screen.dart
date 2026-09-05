@@ -13,6 +13,7 @@ import '../analytics/analytics_shared.dart';
 import '../analytics/budget_tab.dart';
 import '../analytics/comparison_tab.dart';
 import '../providers/app_providers.dart';
+import '../../domain/entities/actual_transaction.dart';
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
@@ -55,6 +56,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final monthStart = DateTime(year, month, 1);
     final monthEnd = DateTime(year, month + 1, 0);
     final monthLabel = ym;
+    final lastAllowed = DateTime(DateTime.now().year, DateTime.now().month + 1);
+    final canForward = DateTime(year, month).isBefore(lastAllowed);
 
     final transactionsAsync = ref.watch(actualTransactionsProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
@@ -380,6 +383,35 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         return main;
                       }
 
+                      List<ActualTransaction> rowsFor(
+                        String? catId,
+                        String sliceId,
+                      ) {
+                        if (catId == null) return [];
+                        final slices = slicesFor(catId);
+                        final slice = slices.where((s) => s.id == sliceId);
+                        if (slice.isEmpty) return [];
+                        final s = slice.first;
+                        final keys = s.id == '__other__'
+                            ? s.otherParts.map((p) => p.id).toSet()
+                            : {s.id};
+
+                        final rows = <ActualTransaction>[];
+                        for (final t in transactions) {
+                          if (t.type != TransactionType.expense) continue;
+                          if (isSavingsCat(t.categoryId)) continue;
+                          if (t.date.year != year || t.date.month != month) {
+                            continue;
+                          }
+                          if (t.categoryId != catId) continue;
+                          final key = t.name.trim().toLowerCase();
+                          if (!keys.contains(key)) continue;
+                          rows.add(t);
+                        }
+                        rows.sort((a, b) => b.date.compareTo(a.date));
+                        return rows;
+                      }
+
                       // ── budget performance rows ────────────────────
                       final budgetRows = <BudgetRow>[];
                       for (final cat in categories) {
@@ -668,15 +700,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               ),
                               IconButton(
                                 tooltip: 'Next month',
-                                onPressed: () {
-                                  final m = ref.read(analyticsMonthProvider);
-                                  ref
-                                      .read(analyticsMonthProvider.notifier)
-                                      .state = DateTime(
-                                    m.year,
-                                    m.month + 1,
-                                  );
-                                },
+                                onPressed: canForward
+                                    ? () {
+                                        final m = ref.read(
+                                          analyticsMonthProvider,
+                                        );
+                                        ref
+                                            .read(
+                                              analyticsMonthProvider.notifier,
+                                            )
+                                            .state = DateTime(
+                                          m.year,
+                                          m.month + 1,
+                                        );
+                                      }
+                                    : null,
                                 icon: const Icon(Icons.chevron_right_rounded),
                               ),
                               const Spacer(),
@@ -763,6 +801,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               spent: spent,
                               detailCategoryOptions: detailCategoryOptions,
                               slicesFor: slicesFor,
+                              rowsFor: rowsFor,
                               netRows: netRows,
                               trendMonthLabels: trendMonthLabels,
                               topTrends: topTrends,

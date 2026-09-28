@@ -467,7 +467,112 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         }
                         unbudgeted.sort((a, b) => b.value.compareTo(a.value));
                       }
+                      // ── spent vs budget review (6 months) ──────────
+                      final includeSavingsReview =
+                          settings.includeSavingsInBudgetReview;
+                      const _monthShort = [
+                        'Jan',
+                        'Feb',
+                        'Mar',
+                        'Apr',
+                        'May',
+                        'Jun',
+                        'Jul',
+                        'Aug',
+                        'Sep',
+                        'Oct',
+                        'Nov',
+                        'Dec',
+                      ];
+                      final reviewMonths = <BudgetReviewMonth>[];
+                      for (int i = 5; i >= 0; i--) {
+                        final d = DateTime(year, month - i, 1);
+                        final start = DateTime(d.year, d.month, 1);
+                        final end = DateTime(d.year, d.month + 1, 0);
+                        final monthYm =
+                            '${d.year}-${d.month.toString().padLeft(2, '0')}';
+                        final monthBudgets =
+                            ref
+                                .watch(categoryBudgetsProvider(monthYm))
+                                .valueOrNull ??
+                            <String, double>{};
 
+                        final monthProjected = <String, double>{};
+                        try {
+                          final occ = service.expand(
+                            templates: templates,
+                            start: start,
+                            end: end,
+                          );
+                          for (final o in occ) {
+                            if (o.type != TransactionType.expense) continue;
+                            if (skippedIds.contains(o.id)) continue;
+                            final c = categoryMap[o.categoryId];
+                            if (c == null || c.isIncome || c.isTransfer)
+                              continue;
+                            if (!includeSavingsReview && c.isSavings) continue;
+                            monthProjected[o.categoryId] =
+                                (monthProjected[o.categoryId] ?? 0) + o.amount;
+                          }
+                        } catch (_) {}
+
+                        final spentByCat = <String, double>{};
+                        for (final t in transactions) {
+                          if (t.type != TransactionType.expense) continue;
+                          if (t.date.year != d.year ||
+                              t.date.month != d.month) {
+                            continue;
+                          }
+                          final c = categoryMap[t.categoryId];
+                          if (c == null || c.isIncome || c.isTransfer) {
+                            continue;
+                          }
+                          if (!includeSavingsReview && c.isSavings) continue;
+                          spentByCat[t.categoryId] =
+                              (spentByCat[t.categoryId] ?? 0) + t.amount;
+                        }
+
+                        var spentTotal = 0.0;
+                        var budgetTotal = 0.0;
+                        var unbudgetedTotal = 0.0;
+
+                        for (final e in spentByCat.entries) {
+                          spentTotal += e.value;
+                        }
+
+                        for (final cat in categories) {
+                          if (cat.isIncome || cat.isTransfer) continue;
+                          if (!includeSavingsReview && cat.isSavings) continue;
+                          final eff = effectiveTarget(
+                            categoryId: cat.id,
+                            useProjectionAsDefault: useProjectionDefault,
+                            manualBudgets: monthBudgets,
+                            projectedByCategory: monthProjected,
+                          );
+                          if (!eff.hasTarget) continue;
+                          budgetTotal += eff.amount;
+                        }
+                        for (final e in spentByCat.entries) {
+                          final eff = effectiveTarget(
+                            categoryId: e.key,
+                            useProjectionAsDefault: useProjectionDefault,
+                            manualBudgets: monthBudgets,
+                            projectedByCategory: monthProjected,
+                          );
+                          if (!eff.hasTarget) unbudgetedTotal += e.value;
+                        }
+
+                        reviewMonths.add(
+                          BudgetReviewMonth(
+                            label: _monthShort[d.month - 1],
+                            year: d.year,
+                            month: d.month,
+                            spent: spentTotal,
+                            budget: budgetTotal,
+                            unbudgeted: unbudgetedTotal,
+                          ),
+                        );
+                      }
                       // ── combined rows (comparison) ─────────────────
                       final projectedThisMonth = Map<String, double>.from(
                         projectedByCategory,
@@ -662,7 +767,37 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         year: year,
                         month: month,
                       );
-
+                      final transferHistoryMonths = <DateTime>[
+                        for (var i = 5; i >= 0; i--) DateTime(year, month - i),
+                      ];
+                      final transferHistoryByAccount = <String, List<double>>{};
+                      for (final a in accounts) {
+                        final series = <double>[];
+                        for (final d in transferHistoryMonths) {
+                          var net = 0.0;
+                          for (final t in transactions) {
+                            if (t.type != TransactionType.transfer) continue;
+                            if (t.accountId != a.id) continue;
+                            if (t.date.year != d.year ||
+                                t.date.month != d.month) {
+                              continue;
+                            }
+                            net += t.amount;
+                          }
+                          series.add(net);
+                        }
+                        if (series.any((v) => v.abs() >= 0.005)) {
+                          transferHistoryByAccount[a.id] = series;
+                        }
+                      }
+                      final transferHistoryLabels = [
+                        for (final d in transferHistoryMonths)
+                          d.month.toString().padLeft(2, '0'),
+                      ];
+                      final transferAccounts = [
+                        for (final a in accounts)
+                          if (transferHistoryByAccount.containsKey(a.id)) a,
+                      ];
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -789,6 +924,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               trendMonthLabels: trendMonthLabels,
                               topTrends: topTrends,
                               budgetTotalBarColor: settings.budgetTotalBarColor,
+                              reviewMonths: reviewMonths,
                             ),
                             AnalyticsTab.activity => ActivityTab(
                               monthLabel: monthLabel,
@@ -805,6 +941,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               netRows: netRows,
                               trendMonthLabels: trendMonthLabels,
                               topTrends: topTrends,
+                              transferHistoryLabels: transferHistoryLabels,
+                              transferHistoryByAccount:
+                                  transferHistoryByAccount,
+                              transferAccounts: transferAccounts,
                             ),
                             AnalyticsTab.comparison => ComparisonTab(
                               isDark: isDark,

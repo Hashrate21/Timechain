@@ -6,6 +6,7 @@ import '../../core/utils/money_format.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
+import '../../domain/services/projection_service.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -126,6 +127,7 @@ class DashboardScreen extends ConsumerWidget {
     final templatesAsync = ref.watch(projectedTransactionsProvider);
     final skippedIds =
         ref.watch(skippedOccurrenceIdsProvider).valueOrNull ?? <String>{};
+    final service = ref.watch(projectionServiceProvider);
 
     final categoryNames = <String, String>{
       for (final c in categoriesAsync.valueOrNull ?? []) c.id: c.name,
@@ -213,6 +215,31 @@ class DashboardScreen extends ConsumerWidget {
 
                 final remaining = unpaidIncome - unpaidExpense - unpaidSavings;
                 final paidExpense = projectedExpense - unpaidExpense;
+                final from = DateTime(
+                  range.start.year,
+                  range.start.month,
+                  range.start.day,
+                );
+                final templates = templatesAsync.valueOrNull ?? [];
+                final overdueOcc = <ProjectionOccurrence>[];
+                if (templates.isNotEmpty) {
+                  final tail = service.expand(
+                    templates: templates,
+                    start: DateTime(from.year - 2, from.month, from.day),
+                    end: from.subtract(const Duration(days: 1)),
+                  );
+                  for (final o in tail) {
+                    if (o.type != TransactionType.expense) continue;
+                    if (skippedIds.contains(o.id)) continue;
+                    if (paidIds.contains(o.id)) continue;
+                    overdueOcc.add(o);
+                  }
+                }
+                final overdueCount = overdueOcc.length;
+                final overdueTotal = overdueOcc.fold<double>(
+                  0,
+                  (s, o) => s + o.amount,
+                );
                 final safeToSpend = projectedBalance - safety;
                 final upcoming =
                     occurrences
@@ -388,13 +415,32 @@ class DashboardScreen extends ConsumerWidget {
                               ],
                             ),
                             const SizedBox(height: 8),
-                            Text(
-                              '${_fmt(range.start)}  →  ${_fmt(range.end)}',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: colors.textSecondary,
-                              ),
+                            Row(
+                              children: [
+                                Text(
+                                  '${_fmt(range.start)}  →  ${_fmt(range.end)}',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                                if (overdueCount > 0) ...[
+                                  const SizedBox(width: 40),
+                                  Tooltip(
+                                    message:
+                                        'Overdue items not included in balances. '
+                                        'Extend range to include',
+                                    child: Text(
+                                      '$overdueCount overdue · ${money(overdueTotal)}',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: colors.warningColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
                         ),

@@ -1541,3 +1541,23 @@ class NetTransfersChart extends StatelessWidget {
     );
   }
 }
+
+class BudgetReviewMonth {
+  final String label; // 'Apr'
+  final int year;
+  final int month;
+  final double spent; // total living-cost (+ savings if flag)
+  final double budget; // sum of targets only
+  final double unbudgeted;
+
+  const BudgetReviewMonth({
+    required this.label,
+    required this.year,
+    required this.month,
+    required this.spent,
+    required this.budget,
+    required this.unbudgeted,
+  });
+
+  double get delta => budget - spent; // + under, − over
+}

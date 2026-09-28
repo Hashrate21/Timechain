@@ -5,7 +5,7 @@ import '../../domain/entities/app_settings.dart';
 import '../widgets/category_treemap.dart';
 import 'analytics_shared.dart';
 import '../../domain/entities/actual_transaction.dart';
-
+import '../../domain/entities/account.dart';
 import '../../core/utils/chart_tooltip.dart';
 
 class ActivityTab extends StatefulWidget {
@@ -28,6 +28,9 @@ class ActivityTab extends StatefulWidget {
 
   // Net transfers
   final List<NetTransferRow> netRows;
+  final List<String> transferHistoryLabels;
+  final Map<String, List<double>> transferHistoryByAccount;
+  final List<Account> transferAccounts;
 
   // Trends (non-projection)
   final List<String> trendMonthLabels;
@@ -49,6 +52,9 @@ class ActivityTab extends StatefulWidget {
     required this.netRows,
     required this.trendMonthLabels,
     required this.topTrends,
+    required this.transferAccounts,
+    required this.transferHistoryByAccount,
+    required this.transferHistoryLabels,
   });
 
   @override
@@ -66,6 +72,7 @@ class _ActivityTabState extends State<ActivityTab> {
   String? _detailLeftSelected;
   String? _detailRightHovered;
   String? _detailRightSelected;
+  String? _transferHistId;
   bool _detailDefaultsApplied = false;
 
   final Set<String> _hiddenTrendIds = {};
@@ -297,7 +304,19 @@ class _ActivityTabState extends State<ActivityTab> {
           money: widget.money,
           money0: widget.money0,
         ),
-
+        if (widget.transferAccounts.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          AnalyticsCard(
+            child: _TransferHistoryCard(
+              labels: widget.transferHistoryLabels,
+              byAccount: widget.transferHistoryByAccount,
+              accounts: widget.transferAccounts,
+              selectedId: _transferHistId ?? widget.transferAccounts.first.id,
+              onSelect: (id) => setState(() => _transferHistId = id),
+              money0: widget.money0,
+            ),
+          ),
+        ],
         // ── Category trends (non-projection) ─────────────────────────
         if (widget.appMode != AppMode.projection) ...[
           const SizedBox(height: 20),
@@ -1053,6 +1072,7 @@ class _CategoryTrendTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    String dash0(double v) => v.abs() < 0.005 ? '—' : money0(v);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1078,13 +1098,13 @@ class _CategoryTrendTable extends StatelessWidget {
                 for (final t in trends)
                   DataCell(
                     Text(
-                      money0(m < t.monthly.length ? t.monthly[m] : 0),
+                      dash0(m < t.monthly.length ? t.monthly[m] : 0),
                       style: TextStyle(color: colors.textPrimary),
                     ),
                   ),
                 DataCell(
                   Text(
-                    money0(
+                    dash0(
                       trends.fold<double>(
                         0,
                         (s, t) => s + (m < t.monthly.length ? t.monthly[m] : 0),
@@ -1097,6 +1117,101 @@ class _CategoryTrendTable extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _TransferHistoryCard extends StatelessWidget {
+  final List<String> labels;
+  final Map<String, List<double>> byAccount;
+  final List<Account> accounts;
+  final String selectedId;
+  final ValueChanged<String> onSelect;
+  final String Function(double) money0;
+
+  const _TransferHistoryCard({
+    required this.labels,
+    required this.byAccount,
+    required this.accounts,
+    required this.selectedId,
+    required this.onSelect,
+    required this.money0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final series = byAccount[selectedId] ?? const <double>[];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Net transfer history',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+            const Spacer(),
+            DropdownButton<String>(
+              value: accounts.any((a) => a.id == selectedId)
+                  ? selectedId
+                  : accounts.first.id,
+              underline: const SizedBox.shrink(),
+              onChanged: (id) {
+                if (id != null) onSelect(id);
+              },
+              items: [
+                for (final a in accounts)
+                  DropdownMenuItem(value: a.id, child: Text(a.name)),
+              ],
+            ),
+          ],
+        ),
+        Text(
+          'Last 6 months · transfer only',
+          style: TextStyle(fontSize: 14, color: colors.textSecondary),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            for (var i = 0; i < labels.length; i++)
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      labels[i],
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      () {
+                        final v = i < series.length ? series[i] : 0.0;
+                        if (v.abs() < 0.005) return '—';
+                        final n = money0(v.abs());
+                        return v > 0 ? '+$n' : '-$n';
+                      }(),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: () {
+                          final v = i < series.length ? series[i] : 0.0;
+                          if (v.abs() < 0.005) return colors.textPrimary;
+                          return v > 0
+                              ? colors.successColor
+                              : colors.dangerColor;
+                        }(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

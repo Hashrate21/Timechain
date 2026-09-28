@@ -523,13 +523,15 @@ class _ActualsDashboardScreenState
                                     _SectionCard(
                                       title: 'Accounts',
                                       trailing: Text(
-                                        'Net ${money(netWorth)}',
+                                        'Net ${money(netWorth.abs() < 0.005 ? 0.0 : netWorth)}',
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
-                                          color: netWorth >= 0
-                                              ? colors.successColor
-                                              : colors.dangerColor,
+                                          color: netWorth.abs() < 0.005
+                                              ? colors.textPrimary
+                                              : (netWorth > 0
+                                                    ? colors.successColor
+                                                    : colors.dangerColor),
                                         ),
                                       ),
                                       child: trackedAccounts.isEmpty
@@ -543,9 +545,17 @@ class _ActualsDashboardScreenState
                                               children: trackedAccounts.map((
                                                 a,
                                               ) {
-                                                final live =
+                                                final raw =
                                                     balances[a.id] ??
                                                     a.startingBalance;
+                                                final live = raw.abs() < 0.005
+                                                    ? 0.0
+                                                    : raw;
+                                                final color = live == 0
+                                                    ? colors.textPrimary
+                                                    : (live > 0
+                                                          ? colors.successColor
+                                                          : colors.dangerColor);
                                                 return Padding(
                                                   padding:
                                                       const EdgeInsets.only(
@@ -562,11 +572,7 @@ class _ActualsDashboardScreenState
                                                         style: TextStyle(
                                                           fontWeight:
                                                               FontWeight.w600,
-                                                          color: live >= 0
-                                                              ? colors
-                                                                    .successColor
-                                                              : colors
-                                                                    .dangerColor,
+                                                          color: color,
                                                         ),
                                                       ),
                                                     ],

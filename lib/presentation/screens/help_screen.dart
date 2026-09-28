@@ -87,7 +87,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'The running-balance chart uses paid history for the past, today (including overdue unpaid), and unpaid items for the future.',
       ]),
       _GuideSection('Category budgets', [
-        'A Set is a budget for one category for one calendar month.',
+        'Set means that budget for that category was manually entered for that calendar month.',
         'Categories, Analytics, and the projection budget side rails share that month. Use ‹ › to move. You can go one month into the future.',
         'Projection From/To chips do not change the category month.',
         'A new month copies the latest earlier Sets the first time you open it. After that the months are independent.',
@@ -113,19 +113,21 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Edit or delete a template from the Add Transaction dialog after you apply it.',
       ]),
       _GuideSection('Transfers', [
-        'A transfer moves money between accounts. It is not income and not an expense.',
-        'Use Transfer when both sides are accounts you track (e.g. Checking > Savings).',
-        'Savings = you planned to set money aside (a category). Transfer = money actually moved from one account to another.',
+        'A transfer moves money between two accounts. It is not income and not an expense.',
+        'Use Transfer when money actually moved (Checking → High Yield, Checking → Brokerage).',
+        'Savings is a category for “I meant to set this aside.” Transfer is the movement. '
+            'Use Savings on the transaction when you want it to count toward a savings budget; '
+            'use Transfer when you only need the balances to change.',
       ]),
-      _GuideSection('Untracked', [
-        'Untracked is a special counterparty for money that leaves or enters an account '
-            'without the account being tracked in this program — brokerage, kids’ accounts, '
-            'external savings, and similar items.',
-        'Transfer Checking → Untracked lowers Checking only. Transfer Untracked → Checking '
-            'raises Checking only. Neither counts as an expense or income.',
-        'Manage external accounts under Accounts (add, rename, archive, restore).',
-        'To track a real balance inside the app, add a normal account instead and transfer '
-            'between tracked accounts.',
+      _GuideSection('External accounts', [
+        'Externals are counterparties outside this file’s net worth — brokerage, a kid’s '
+            'account, a bank you don’t track here.',
+        'You can have several, each with its own name. Archive instead of delete; the app '
+            'always keeps at least one.',
+        'Transfer Checking → an external lowers Checking only. The other way raises Checking '
+            'only. Neither is income or expense, and externals do not appear on Accounts charts.',
+        'Manage them on the Accounts screen. To keep a real balance in this file, add a '
+            'normal asset or liability and transfer between tracked accounts instead.',
       ]),
       _GuideSection('Accounts', [
         'Set a starting balance when you create an account.',
@@ -168,8 +170,8 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Notes = any additional info you want to include',
       ]),
       _GuideSection('Analytics', [
-        'Budget — targets vs fill, mix, and unbudgeted spend listed under the Total (not inside the Total bar).',
-        'Activity — spending mix, description detail (tap a slice to see the transactions), 6-month category trends as Line / Stack / Table.',
+        'Budget — Category budget breakdown. Budget performance - marked paid or spent vs budget (depends on your App Mode). Unbudgeted spend listed under the Total (not inside the Total bar). Projection mix. ',
+        'Activity — spending mix, description detail (tap a slice to see the transactions), transfer overview, 6-month category trends as Line / Stack / Table.',
         'Comparison — projected vs actual vs target for the selected month, plus a Total row. Zero actuals show as —.',
         'Budget Performance Total bar color can be customized via the ⋯ menu.',
       ]),
@@ -389,7 +391,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                           'Privacy',
                           'App structure',
                           'Timechainrecords@protonmail.com',
-                          'Version 0.2.7',
+                          'Version 0.2.8',
                         ]))
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
@@ -437,7 +439,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                       GestureDetector(
                         onLongPress: _onVersionLongPress,
                         child: Text(
-                          'Version 0.2.7',
+                          'Version 0.2.8',
                           style: TextStyle(
                             fontSize: 13,
                             color: colors.textSecondary,

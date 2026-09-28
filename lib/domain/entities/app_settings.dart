@@ -56,6 +56,9 @@ class AppSettings extends Equatable {
   /// When true: show Fixed/Variable badges on lists and mix bars on Projection dashboard.
   final bool showCostNature;
 
+  /// Analytics Budget review card: include savings-kind spend + targets.
+  final bool includeSavingsInBudgetReview;
+
   const AppSettings({
     this.appMode = AppMode.combined,
     this.useProjectionAsDefaultTarget = true,
@@ -75,6 +78,7 @@ class AppSettings extends Equatable {
     this.projectionPaidFilter = ProjectionPaidFilter.all,
     this.colorScheme = AppColorScheme.defaultBlue,
     this.showCostNature = true,
+    this.includeSavingsInBudgetReview = false,
     this.budgetTotalBarColor,
   });
 
@@ -97,6 +101,7 @@ class AppSettings extends Equatable {
     ProjectionPaidFilter? projectionPaidFilter,
     AppColorScheme? colorScheme,
     bool? showCostNature,
+    bool? includeSavingsInBudgetReview,
     String? budgetTotalBarColor,
     bool clearCustomLookbackStart = false,
     bool clearCustomHorizonEnd = false,
@@ -128,6 +133,8 @@ class AppSettings extends Equatable {
       projectionPaidFilter: projectionPaidFilter ?? this.projectionPaidFilter,
       colorScheme: colorScheme ?? this.colorScheme,
       showCostNature: showCostNature ?? this.showCostNature,
+      includeSavingsInBudgetReview:
+          includeSavingsInBudgetReview ?? this.includeSavingsInBudgetReview,
       budgetTotalBarColor: clearBudgetTotalBarColor
           ? null
           : (budgetTotalBarColor ?? this.budgetTotalBarColor),
@@ -154,6 +161,7 @@ class AppSettings extends Equatable {
     projectionPaidFilter,
     colorScheme,
     showCostNature,
+    includeSavingsInBudgetReview,
     budgetTotalBarColor,
   ];
 }

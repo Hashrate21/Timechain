@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/category_color.dart';
 import '../../core/utils/category_color_options.dart';
+import '../../core/utils/chart_tooltip.dart';
 import '../../domain/entities/app_settings.dart';
 import '../providers/app_providers.dart';
 import '../widgets/category_treemap.dart';
@@ -41,6 +42,8 @@ class BudgetTab extends ConsumerStatefulWidget {
   final List<String> trendMonthLabels;
   final List<CategoryTrend> topTrends;
 
+  final List<BudgetReviewMonth> reviewMonths;
+
   const BudgetTab({
     super.key,
     required this.monthLabel,
@@ -64,6 +67,7 @@ class BudgetTab extends ConsumerStatefulWidget {
     required this.topTrends,
     required this.showCostNature,
     required this.budgetTotalBarColor,
+    required this.reviewMonths,
   });
 
   @override
@@ -124,13 +128,24 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
     ref.invalidate(settingsProvider);
   }
 
+  Future<void> _toggleIncludeSavings(AppSettings settings) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    await repo.updateSettings(
+      settings.copyWith(
+        includeSavingsInBudgetReview: !settings.includeSavingsInBudgetReview,
+      ),
+    );
+    ref.invalidate(settingsProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final settings =
         ref.watch(settingsProvider).valueOrNull ?? const AppSettings();
-    final barColor =
-        settings.budgetTotalBarColor; // use this, not only the prop
+    final barColor = settings.budgetTotalBarColor;
+    final showReview = widget.appMode != AppMode.projection;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -486,6 +501,17 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
           ),
         ),
 
+        if (showReview) ...[
+          const SizedBox(height: 20),
+          _SpentVsBudgetReviewCard(
+            months: widget.reviewMonths,
+            includeSavings: settings.includeSavingsInBudgetReview,
+            money: widget.money,
+            money0: widget.money0,
+            onToggleSavings: () => _toggleIncludeSavings(settings),
+          ),
+        ],
+
         if (widget.showCostNature) ...[
           const SizedBox(height: 20),
           _ProjectedExpenseMixCard(
@@ -613,6 +639,263 @@ class _TotalBarColorDialogState extends State<_TotalBarColorDialog> {
 }
 
 // ── Private cards ────────────────────────────────────────────────────
+
+class _SpentVsBudgetReviewCard extends StatelessWidget {
+  final List<BudgetReviewMonth> months;
+  final bool includeSavings;
+  final String Function(double) money;
+  final String Function(double) money0;
+  final VoidCallback onToggleSavings;
+
+  const _SpentVsBudgetReviewCard({
+    required this.months,
+    required this.includeSavings,
+    required this.money,
+    required this.money0,
+    required this.onToggleSavings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    var under = 0, over = 0, even = 0;
+    var net = 0.0;
+    var peak = 0.0;
+    for (final m in months) {
+      net += m.delta;
+      if (m.delta.abs() < 0.005) {
+        even++;
+      } else if (m.delta > 0) {
+        under++;
+      } else {
+        over++;
+      }
+      if (m.spent > peak) peak = m.spent;
+      if (m.budget > peak) peak = m.budget;
+    }
+    final netZ = net.abs() < 0.005 ? 0.0 : net;
+    final netColor = netZ == 0
+        ? colors.textPrimary
+        : (netZ > 0 ? colors.successColor : colors.dangerColor);
+
+    return AnalyticsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Spent vs budget',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+              const Spacer(),
+              Text(
+                'Last 6 months',
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  includeSavings
+                      ? 'Total spent vs targets · includes savings'
+                      : 'Total spent vs targets',
+                  style: TextStyle(fontSize: 14, color: colors.textSecondary),
+                ),
+              ),
+              FilterChip(
+                label: const Text('Include savings'),
+                selected: includeSavings,
+                onSelected: (_) => onToggleSavings(),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (months.isEmpty)
+            Text(
+              'Not enough data yet',
+              style: TextStyle(color: colors.textSecondary),
+            )
+          else
+            Column(
+              children: [
+                for (final m in months)
+                  _ReviewMonthRow(
+                    month: m,
+                    peak: peak < 1 ? 1 : peak,
+                    money: money,
+                    money0: money0,
+                  ),
+              ],
+            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                '$under under  ·  $over over  ·  $even even',
+                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+              ),
+              const Spacer(),
+              Text(
+                'Net  ${netZ > 0 ? '+' : ''}${money0(netZ)}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: netColor,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewMonthRow extends StatelessWidget {
+  final BudgetReviewMonth month;
+  final double peak;
+  final String Function(double) money;
+  final String Function(double) money0;
+
+  const _ReviewMonthRow({
+    required this.month,
+    required this.peak,
+    required this.money,
+    required this.money0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final delta = month.delta.abs() < 0.005 ? 0.0 : month.delta;
+    final over = delta < 0;
+    final accent = delta == 0
+        ? colors.textPrimary
+        : (delta > 0 ? colors.successColor : colors.dangerColor);
+    final word = delta == 0 ? 'even' : (delta > 0 ? 'under' : 'over');
+    final wordLabel = '${word[0].toUpperCase()}${word.substring(1)}';
+
+    return Tooltip(
+      waitDuration: const Duration(milliseconds: 400),
+      padding: EdgeInsets.zero,
+      decoration: const BoxDecoration(color: Colors.transparent),
+      richMessage: WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: ChartTooltipBody(
+          title: '${month.label} ${month.year}',
+          fill: colors.surfaceElevated,
+          accent: accent,
+          rows: [
+            ('Spent', money(month.spent)),
+            ('Budget', money(month.budget)),
+            (wordLabel, money(delta.abs())),
+            ('Unbudgeted', money(month.unbudgeted)),
+          ],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 36,
+              child: Text(
+                month.label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final w = constraints.maxWidth;
+                  final trackW = (month.budget / peak) * w;
+                  final fillW = (month.spent / peak) * w;
+                  return SizedBox(
+                    height: 16,
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: trackW < 2 && month.budget < 0.005
+                              ? 2
+                              : trackW,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: colors.textSecondary.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        if (month.spent >= 0.005)
+                          Container(
+                            width: fillW.clamp(0.0, w),
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: over ? colors.dangerColor : colors.primary,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        if (over && month.budget >= 0.005)
+                          Positioned(
+                            left: (trackW - 1).clamp(0.0, w),
+                            top: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 2,
+                              decoration: BoxDecoration(
+                                color: colors.textPrimary,
+                                borderRadius: BorderRadius.circular(1),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 118,
+              child: Text(
+                '${money0(month.spent)} / ${money0(month.budget)}',
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 72,
+              child: Text(
+                delta == 0
+                    ? money0(0)
+                    : '${delta > 0 ? '+' : '−'}${money0(delta.abs())}',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: accent,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _ProjectedExpenseMixCard extends StatelessWidget {
   final String monthLabel;

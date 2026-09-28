@@ -32,7 +32,7 @@ class DatabaseHelper {
 
     return openDatabase(
       _currentPath!,
-      version: 18,
+      version: 19,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -64,6 +64,15 @@ class DatabaseHelper {
       'created_at': DateTime.now().toIso8601String(),
       'icon_key': 'public_off',
     });
+  }
+
+  Future<void> _ensureBudgetMonthFlags(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS budget_month_flags (
+        year_month TEXT PRIMARY KEY,
+        cleared INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
   }
 
   Future<void> _ensureSavingsCategory(Database db) async {
@@ -99,7 +108,7 @@ class DatabaseHelper {
     }
     _database = await openDatabase(
       path,
-      version: 18,
+      version: 19,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -135,7 +144,6 @@ class DatabaseHelper {
       throw StateError('A file already exists at that location');
     }
 
-    // Ensure parent folder exists
     final parent = Directory(p.dirname(to));
     if (!await parent.exists()) {
       await parent.create(recursive: true);
@@ -220,7 +228,6 @@ class DatabaseHelper {
           "ALTER TABLE settings ADD COLUMN use_projection_as_default_target INTEGER NOT NULL DEFAULT 1",
         );
       } catch (_) {}
-      // Map old exclusive budget_source → new flag
       try {
         await db.execute('''
           UPDATE settings SET use_projection_as_default_target =
@@ -245,21 +252,21 @@ class DatabaseHelper {
     }
     if (oldVersion < 13) {
       await db.execute('''
-    CREATE TABLE IF NOT EXISTS actual_templates (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      description TEXT NOT NULL,
-      amount REAL NOT NULL,
-      type TEXT NOT NULL,
-      category_id TEXT NOT NULL,
-      account_id TEXT NOT NULL,
-      notes TEXT,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (category_id) REFERENCES categories (id),
-      FOREIGN KEY (account_id) REFERENCES accounts (id)
-    )
-  ''');
+        CREATE TABLE IF NOT EXISTS actual_templates (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL,
+          amount REAL NOT NULL,
+          type TEXT NOT NULL,
+          category_id TEXT NOT NULL,
+          account_id TEXT NOT NULL,
+          notes TEXT,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (category_id) REFERENCES categories (id),
+          FOREIGN KEY (account_id) REFERENCES accounts (id)
+        )
+      ''');
     }
     if (oldVersion < 14) {
       try {
@@ -278,14 +285,14 @@ class DatabaseHelper {
     }
     if (oldVersion < 16) {
       await db.execute('''
-    CREATE TABLE IF NOT EXISTS calculator_presets (
-      id TEXT PRIMARY KEY,
-      calculator TEXT NOT NULL,
-      account_id TEXT,
-      payload TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  ''');
+        CREATE TABLE IF NOT EXISTS calculator_presets (
+          id TEXT PRIMARY KEY,
+          calculator TEXT NOT NULL,
+          account_id TEXT,
+          payload TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      ''');
     }
     if (oldVersion < 17) {
       try {
@@ -302,6 +309,19 @@ class DatabaseHelper {
       } catch (_) {}
       await _ensureSavingsCategory(db);
     }
+
+    if (oldVersion < 19) {
+      try {
+        await db.execute(
+          'ALTER TABLE settings ADD COLUMN '
+          'include_savings_in_budget_review INTEGER NOT NULL DEFAULT 0',
+        );
+      } catch (_) {}
+    }
+
+    await _ensureBudgetMonthFlags(db);
+
+    await _ensureBudgetMonthFlags(db);
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -327,6 +347,7 @@ class DatabaseHelper {
         icon TEXT,
         is_income INTEGER NOT NULL DEFAULT 0,
         is_transfer INTEGER NOT NULL DEFAULT 0,
+        is_savings INTEGER NOT NULL DEFAULT 0,
         sort_order INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL
       )
@@ -366,6 +387,7 @@ class DatabaseHelper {
         FOREIGN KEY (account_id) REFERENCES accounts (id)
       )
     ''');
+
     await db.execute('''
       CREATE TABLE paid_occurrences (
         id TEXT PRIMARY KEY,
@@ -393,6 +415,7 @@ class DatabaseHelper {
         FOREIGN KEY (category_id) REFERENCES categories (id)
       )
     ''');
+
     await db.execute('''
       CREATE TABLE actual_templates (
         id TEXT PRIMARY KEY,
@@ -432,8 +455,8 @@ class DatabaseHelper {
         projection_paid_filter TEXT NOT NULL DEFAULT 'all',
         color_scheme TEXT NOT NULL DEFAULT 'defaultBlue',
         show_cost_nature INTEGER NOT NULL DEFAULT 1,
-        budget_total_bar_color TEXT
-      )
+        include_savings_in_budget_review INTEGER NOT NULL DEFAULT 0,
+        budget_total_bar_color TEXT      )
     ''');
 
     await db.insert('settings', {
@@ -457,6 +480,7 @@ class DatabaseHelper {
       'projection_paid_filter': 'all',
       'color_scheme': 'defaultBlue',
       'show_cost_nature': 1,
+      'include_savings_in_budget_review': 0,
       'budget_total_bar_color': null,
     });
 
@@ -467,6 +491,7 @@ class DatabaseHelper {
         date TEXT NOT NULL
       )
     ''');
+
     await db.execute('''
       CREATE TABLE calculator_presets (
         id TEXT PRIMARY KEY,
@@ -569,6 +594,8 @@ class DatabaseHelper {
         'created_at': now,
       });
     }
+
     await _ensureUntrackedAccount(db);
+    await _ensureBudgetMonthFlags(db);
   }
 }

@@ -104,10 +104,10 @@ class ProjectionService {
   DateTime _nextDate(DateTime current, ProjectedTransaction template) {
     switch (template.recurrence) {
       case RecurrenceType.weekly:
-        return current.add(const Duration(days: 7));
+        return _addCalendarDays(current, 7);
 
       case RecurrenceType.biweekly:
-        return current.add(const Duration(days: 14));
+        return _addCalendarDays(current, 14);
 
       case RecurrenceType.monthly:
         return _addMonths(
@@ -151,8 +151,14 @@ class ProjectionService {
         return _dateInMonth(current.year + 1, current.month, preferred);
 
       case RecurrenceType.none:
-        return current.add(const Duration(days: 36500));
+        return _addCalendarDays(current, 36500);
     }
+  }
+
+  /// Advances by calendar days (DST-safe).
+  /// Dart’s DateTime constructor normalizes day overflow correctly.
+  DateTime _addCalendarDays(DateTime date, int days) {
+    return DateTime(date.year, date.month, date.day + days);
   }
 
   int _daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;

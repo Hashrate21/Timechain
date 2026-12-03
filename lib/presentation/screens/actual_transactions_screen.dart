@@ -647,12 +647,31 @@ class _TransactionRowCard extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: Text(
-                row.description,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      row.description,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (row.primary.notes != null &&
+                      row.primary.notes!.trim().isNotEmpty)
+                    Tooltip(
+                      message: row.primary.notes!,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Icon(
+                          Icons.notes_rounded,
+                          size: 16,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(width: 6),
@@ -798,6 +817,14 @@ class _TransactionRowCard extends ConsumerWidget {
                   );
                 }
 
+                if (value == 'copy') {
+                  showDialog(
+                    context: context,
+                    builder: (context) =>
+                        AddActualTransactionDialog(copyFrom: row.primary),
+                  );
+                }
+
                 if (value == 'delete') {
                   final label = isTransfer ? 'Transfer' : row.description;
                   final deleted = await notifier.delete(row.primary.id);
@@ -814,6 +841,7 @@ class _TransactionRowCard extends ConsumerWidget {
               },
               itemBuilder: (context) => [
                 const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                const PopupMenuItem(value: 'copy', child: Text('Copy')),
                 const PopupMenuItem(
                   value: 'delete',
                   child: Text('Delete', style: TextStyle(color: Colors.red)),

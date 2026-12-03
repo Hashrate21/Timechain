@@ -13,7 +13,7 @@ Desktop budgeting for **projections** and **actuals** — plan ahead, track spen
 
 - **Projection engine** — recurring income / expenses / savings, timeline, paid/skip, running balance, safe-to-spend, remaining unpaid flow  
 - **Schedule** — Plan list of projected series (Income / Expense / Savings), filters, ended series  
-- **Actuals** — transactions, accounts, category spending, actual form templates (create / apply / edit / delete; never auto-post)  
+- **Actuals** — transactions, accounts, category spending, actual form templates (create / apply / edit / delete; never auto-post). Optional **notes** on transactions (description stays clean for filtering; note shows via icon + tooltip). **Copy** any transaction to open the add dialog pre-filled.  
 - **Transfers** — move money between accounts without counting as income or expense (tap Transfer to filter the register)  
 - **Savings** — category kind for “pay myself” outflows. Counts on the timeline and savings targets; excluded from living-cost spend, Budget Performance Total, and spend charts  
 - **External (untracked) accounts** — multiple named transfer counterparties outside this budget’s net worth (archive/restore; not on Accounts charts)  
@@ -142,7 +142,7 @@ On a large monitor the main column stays at a comfortable width so lists and car
 
 Rails can filter the main list where it matters (e.g. tap a category on the Transactions rail).
 
-Monthly recurrence uses a **preferred day of month** and clamps to the last valid day (e.g. the 31st → 30th in shorter months, 28/29 in February)—not the 1st of the next month.
+Monthly recurrence uses a **preferred day of month** and clamps to the last valid day (e.g. the 31st → 30th in shorter months, 28/29 in February)—not the 1st of the next month. Weekly and bi-weekly steps are calendar-day safe (no DST shift).
 
 The projection timeline is **account-agnostic** on purpose: “will we make it to payday?” not a full multi-ledger forecast.
 
@@ -152,7 +152,7 @@ The projection timeline is **account-agnostic** on purpose: “will we make it t
 
 | Kind | Example | Meaning |
 |------|---------|---------|
-| **App version** | `0.2.5` / `0.2.x` | User-facing, GitHub release tags |
+| **App version** | `0.2.8` / `0.2.x` | User-facing, GitHub release tags |
 | **Build number** | `+N` in `pubspec.yaml` | Monotonic package build; does not reset |
 | **DB schema** | e.g. `18` | Internal migrations only (includes `is_savings` on categories) |
 

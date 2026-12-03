@@ -14,11 +14,13 @@ import 'add_category_dialog.dart';
 class AddActualTransactionDialog extends ConsumerStatefulWidget {
   final ActualTransaction? existing;
   final String? initialTemplateId;
+  final ActualTransaction? copyFrom; // NEW: for Copy action
 
   const AddActualTransactionDialog({
     super.key,
     this.existing,
     this.initialTemplateId,
+    this.copyFrom,
   });
 
   @override
@@ -33,6 +35,7 @@ class _AddActualTransactionDialogState
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _amountController = TextEditingController();
+  final _notesController = TextEditingController(); // NEW
 
   late TransactionType _type;
   late DateTime _date;
@@ -62,23 +65,28 @@ class _AddActualTransactionDialogState
   void initState() {
     super.initState();
 
-    if (isEditing) {
-      final tx = widget.existing!;
-      _date = tx.date;
+    // Prefer existing (edit), then copyFrom, then blank
+    final source = widget.existing ?? widget.copyFrom;
 
-      if (tx.type == TransactionType.transfer || tx.transferPairId != null) {
+    if (source != null) {
+      _date = source.date;
+      _notesController.text = source.notes ?? '';
+
+      if (source.type == TransactionType.transfer ||
+          source.transferPairId != null) {
         _type = TransactionType.transfer;
-        _editPairId = tx.transferPairId;
-        _amountController.text = tx.amount.abs().toStringAsFixed(2);
+        _editPairId =
+            widget.existing?.transferPairId; // only keep pair id when editing
+        _amountController.text = source.amount.abs().toStringAsFixed(2);
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _hydrateTransferLegs(tx);
+          _hydrateTransferLegs(source);
         });
       } else {
-        _type = tx.type;
-        _nameController.text = tx.name;
-        _amountController.text = tx.amount.toStringAsFixed(2);
-        _selectedAccountId = tx.accountId;
-        _selectedCategoryId = tx.categoryId;
+        _type = source.type;
+        _nameController.text = source.name;
+        _amountController.text = source.amount.toStringAsFixed(2);
+        _selectedAccountId = source.accountId;
+        _selectedCategoryId = source.categoryId;
       }
     } else {
       _type = TransactionType.expense;
@@ -86,7 +94,7 @@ class _AddActualTransactionDialogState
     }
 
     final initialId = widget.initialTemplateId;
-    if (!isEditing && initialId != null) {
+    if (!isEditing && widget.copyFrom == null && initialId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final templates = ref.read(actualTemplatesProvider).valueOrNull ?? [];
@@ -127,7 +135,7 @@ class _AddActualTransactionDialogState
       final amt = (fromLeg ?? toLeg ?? tx).amount.abs();
       _amountController.text = amt.toStringAsFixed(2);
       _date = (fromLeg ?? tx).date;
-      _editPairId = pairId;
+      if (isEditing) _editPairId = pairId;
     });
   }
 
@@ -150,6 +158,7 @@ class _AddActualTransactionDialogState
       _selectedCategoryId = t.categoryId;
       _fromAccountId = null;
       _toAccountId = null;
+      // notes intentionally left alone so user can keep or clear them
     });
   }
 
@@ -277,6 +286,7 @@ class _AddActualTransactionDialogState
   void dispose() {
     _nameController.dispose();
     _amountController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -333,9 +343,11 @@ class _AddActualTransactionDialogState
                               : (_isSavingsOutflow
                                     ? 'Edit Savings'
                                     : 'Edit Transaction'))
-                        : (_isSavingsOutflow
-                              ? 'Add Savings'
-                              : 'Add Actual Transaction'),
+                        : (widget.copyFrom != null
+                              ? 'Copy Transaction'
+                              : (_isSavingsOutflow
+                                    ? 'Add Savings'
+                                    : 'Add Actual Transaction')),
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
@@ -620,6 +632,14 @@ class _AddActualTransactionDialogState
                       error: (_, _) => const Text('Error loading categories'),
                     ),
                     const SizedBox(height: _fieldGap),
+                    // NOTES FIELD
+                    TextFormField(
+                      controller: _notesController,
+                      decoration: _inputDecoration('Notes (optional)', colors),
+                      maxLines: 2,
+                      minLines: 1,
+                    ),
+                    const SizedBox(height: _fieldGap),
                   ] else ...[
                     accountsAsync.when(
                       data: (accounts) {
@@ -856,6 +876,8 @@ class _AddActualTransactionDialogState
 
     final notifier = ref.read(actualTransactionsProvider.notifier);
     final accounts = ref.read(accountsProvider).valueOrNull ?? <Account>[];
+    final notes = _notesController.text.trim();
+    final notesValue = notes.isEmpty ? null : notes;
 
     if (isTransfer) {
       if (_fromAccountId == null || _toAccountId == null) return;
@@ -897,7 +919,7 @@ class _AddActualTransactionDialogState
           categoryId: _selectedCategoryId!,
           amount: double.parse(_amountController.text),
           type: _type,
-          notes: widget.existing!.notes,
+          notes: notesValue,
           transferPairId: widget.existing!.transferPairId,
           createdAt: widget.existing!.createdAt,
           updatedAt: DateTime.now(),
@@ -912,6 +934,7 @@ class _AddActualTransactionDialogState
           categoryId: _selectedCategoryId!,
           amount: double.parse(_amountController.text),
           type: _type,
+          notes: notesValue,
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         );

@@ -355,11 +355,15 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   (DateTime, DateTime) _rangeBounds(AccountsChartRange r) {
     final now = DateTime.now();
     final end = DateTime(now.year, now.month, now.day);
+
+    DateTime addCalendarDays(DateTime d, int days) =>
+        DateTime(d.year, d.month, d.day + days);
+
     switch (r) {
       case AccountsChartRange.d30:
-        return (end.subtract(const Duration(days: 29)), end);
+        return (addCalendarDays(end, -29), end);
       case AccountsChartRange.d90:
-        return (end.subtract(const Duration(days: 89)), end);
+        return (addCalendarDays(end, -89), end);
       case AccountsChartRange.ytd:
         return (DateTime(now.year, 1, 1), end);
       case AccountsChartRange.all:
@@ -379,7 +383,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final txs = transactions.where((t) => t.accountId == account.id).toList()
       ..sort((a, b) => a.date.compareTo(b.date));
 
-    // Balance at start of range (after all txns before start)
+    // Opening balance = startingBalance + every txn strictly before start
     double balance = account.startingBalance;
     for (final t in txs) {
       final d = DateTime(t.date.year, t.date.month, t.date.day);
@@ -396,7 +400,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       byDay.putIfAbsent(d, () => []).add(t);
     }
 
-    // One point per day: end-of-day balance (flat between events)
+    // One point per calendar day (end-of-day balance)
     final points = <_BalPoint>[];
     var day = start;
     while (!day.isAfter(end)) {
@@ -407,7 +411,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         }
       }
       points.add(_BalPoint(day: day, balance: balance));
-      day = day.add(const Duration(days: 1));
+      day = DateTime(
+        day.year,
+        day.month,
+        day.day + 1,
+      ); // calendar day, not Duration
     }
 
     return _AccountSeries(

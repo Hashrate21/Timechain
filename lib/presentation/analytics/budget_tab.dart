@@ -80,6 +80,14 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
   String? _selectedId;
   final Set<String> _hiddenTrendIds = {};
 
+  bool _hoveringTotal = false; // ← add here
+  bool _budgetedOnlyReview = false;
+
+  String _dashZero(double v, String Function(double) money0) {
+    // ← and this
+    return v.abs() < 0.005 ? '—' : money0(v);
+  }
+
   BoxDecoration _totalBarDecoration({
     required AppColors colors,
     required bool over,
@@ -255,7 +263,6 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
         ),
 
         const SizedBox(height: 20),
-
         // ── Budget Performance ───────────────────────────────────────
         AnalyticsCard(
           child: Column(
@@ -280,167 +287,289 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                 )
               else ...[
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Total',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                      const Expanded(child: SizedBox.shrink()),
+                      SizedBox(
+                        width: 220,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Spent',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textSecondary,
+                                ),
                               ),
                             ),
-                          ),
-                          Text(
-                            '${widget.money0(widget.totalSpentFill)} / ${widget.money0(widget.totalBudget)}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color:
-                                  widget.totalBudget > 0 &&
-                                      widget.totalSpentFill > widget.totalBudget
-                                  ? colors.dangerColor
-                                  : null,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Bar color',
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 32,
-                              minHeight: 32,
-                            ),
-                            icon: Icon(
-                              Icons.more_horiz,
-                              size: 20,
-                              color: colors.textSecondary,
-                            ),
-                            onPressed: _openTotalBarColorPicker,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.maxWidth;
-                          final over =
-                              widget.totalBudget > 0 &&
-                              widget.totalSpentFill > widget.totalBudget;
-                          final factor = widget.totalBudget > 0
-                              ? (widget.totalSpentFill / widget.totalBudget)
-                                    .clamp(0.0, 1.0)
-                              : 0.0;
-                          return SizedBox(
-                            height: 10,
-                            width: width,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: Stack(
-                                children: [
-                                  Container(
-                                    color: widget.isDark
-                                        ? Colors.white.withValues(alpha: 0.08)
-                                        : Colors.black.withValues(alpha: 0.08),
-                                  ),
-                                  ClipRect(
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      widthFactor: factor,
-                                      child: Container(
-                                        width: width,
-                                        decoration: _totalBarDecoration(
-                                          colors: colors,
-                                          over: over,
-                                          barColor: barColor,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                            Expanded(
+                              child: Text(
+                                'Budget',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textSecondary,
+                                ),
                               ),
                             ),
-                          );
-                        },
+                            Expanded(
+                              child: Text(
+                                'Var',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 32),
+                          ],
+                        ),
                       ),
                     ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: MouseRegion(
+                    onEnter: (_) => setState(() => _hoveringTotal = true),
+                    onExit: (_) => setState(() => _hoveringTotal = false),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const SizedBox(
+                          width: 120,
+                          child: Text(
+                            'Total',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final width = constraints.maxWidth;
+                              final over =
+                                  widget.totalBudget > 0 &&
+                                  widget.totalSpentFill > widget.totalBudget;
+                              final factor = widget.totalBudget > 0
+                                  ? (widget.totalSpentFill / widget.totalBudget)
+                                        .clamp(0.0, 1.0)
+                                  : 0.0;
+                              return SizedBox(
+                                height: 12,
+                                width: width,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Stack(
+                                    children: [
+                                      Container(
+                                        color: widget.isDark
+                                            ? Colors.white.withValues(
+                                                alpha: 0.08,
+                                              )
+                                            : Colors.black.withValues(
+                                                alpha: 0.08,
+                                              ),
+                                      ),
+                                      ClipRect(
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          widthFactor: factor,
+                                          child: Container(
+                                            width: width,
+                                            decoration: _totalBarDecoration(
+                                              colors: colors,
+                                              over: over,
+                                              barColor: barColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 220,
+                          child: Row(
+                            children: [
+                              _ValueChip(
+                                value: _dashZero(
+                                  widget.totalSpentFill,
+                                  widget.money0,
+                                ),
+                                color:
+                                    widget.totalBudget > 0 &&
+                                        widget.totalSpentFill >
+                                            widget.totalBudget
+                                    ? colors.dangerColor
+                                    : colors.textPrimary,
+                              ),
+                              const SizedBox(width: 6),
+                              _ValueChip(
+                                value: _dashZero(
+                                  widget.totalBudget,
+                                  widget.money0,
+                                ),
+                                color: colors.textPrimary,
+                              ),
+                              const SizedBox(width: 6),
+                              Builder(
+                                builder: (context) {
+                                  final v =
+                                      widget.totalBudget -
+                                      widget.totalSpentFill;
+                                  final vz = v.abs() < 0.005 ? 0.0 : v;
+                                  final color = vz == 0
+                                      ? colors.textPrimary
+                                      : (vz > 0
+                                            ? colors.successColor
+                                            : colors.dangerColor);
+                                  final text = vz == 0
+                                      ? '—'
+                                      : '${vz > 0 ? '+' : '−'}${widget.money0(vz.abs())}';
+                                  return _ValueChip(value: text, color: color);
+                                },
+                              ),
+                              SizedBox(
+                                width: 28,
+                                child: _hoveringTotal
+                                    ? IconButton(
+                                        tooltip: 'Bar color',
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 28,
+                                          minHeight: 28,
+                                        ),
+                                        icon: Icon(
+                                          Icons.more_horiz,
+                                          size: 18,
+                                          color: colors.textSecondary,
+                                        ),
+                                        onPressed: _openTotalBarColorPicker,
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 ...widget.budgetRows.map((r) {
                   final progress = (r.spent / r.budget).clamp(0.0, 1.5);
                   final over = r.spent > r.budget;
                   final cc = r.catColor;
+                  final variance = r.budget - r.spent;
+                  final vz = variance.abs() < 0.005 ? 0.0 : variance;
+                  final varColor = vz == 0
+                      ? colors.textPrimary
+                      : (vz > 0 ? colors.successColor : colors.dangerColor);
+                  final varText = vz == 0
+                      ? '—'
+                      : '${vz > 0 ? '+' : '−'}${widget.money0(vz.abs())}';
+
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                r.name,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                        SizedBox(
+                          width: 120,
+                          child: Text(
+                            r.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
                             ),
-                            Text(
-                              '${widget.money0(r.spent)} / ${widget.money0(r.budget)}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: over ? colors.dangerColor : null,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: SizedBox(
-                            height: 8,
-                            width: double.infinity,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                ColoredBox(
-                                  color: widget.isDark
-                                      ? Colors.white.withValues(alpha: 0.08)
-                                      : Colors.black.withValues(alpha: 0.08),
-                                ),
-                                FractionallySizedBox(
-                                  alignment: Alignment.centerLeft,
-                                  widthFactor: progress > 1 ? 1.0 : progress,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: over
-                                          ? null
-                                          : (cc.isGradient ? null : cc.start),
-                                      gradient: over
-                                          ? LinearGradient(
-                                              colors: [
-                                                colors.dangerColor,
-                                                colors.dangerColor.withValues(
-                                                  alpha: 0.75,
-                                                ),
-                                              ],
-                                            )
-                                          : (cc.isGradient
-                                                ? LinearGradient(
-                                                    colors: [cc.start, cc.end!],
-                                                  )
-                                                : null),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: SizedBox(
+                              height: 10,
+                              width: double.infinity,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ColoredBox(
+                                    color: widget.isDark
+                                        ? Colors.white.withValues(alpha: 0.08)
+                                        : Colors.black.withValues(alpha: 0.08),
+                                  ),
+                                  FractionallySizedBox(
+                                    alignment: Alignment.centerLeft,
+                                    widthFactor: progress > 1 ? 1.0 : progress,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: over
+                                            ? null
+                                            : (cc.isGradient ? null : cc.start),
+                                        gradient: over
+                                            ? LinearGradient(
+                                                colors: [
+                                                  colors.dangerColor,
+                                                  colors.dangerColor.withValues(
+                                                    alpha: 0.75,
+                                                  ),
+                                                ],
+                                              )
+                                            : (cc.isGradient
+                                                  ? LinearGradient(
+                                                      colors: [
+                                                        cc.start,
+                                                        cc.end!,
+                                                      ],
+                                                    )
+                                                  : null),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 220,
+                          child: Row(
+                            children: [
+                              _ValueChip(
+                                value: _dashZero(r.spent, widget.money0),
+                                color: over
+                                    ? colors.dangerColor
+                                    : colors.textPrimary,
+                              ),
+                              const SizedBox(width: 6),
+                              _ValueChip(
+                                value: _dashZero(r.budget, widget.money0),
+                                color: colors.textPrimary,
+                              ),
+                              const SizedBox(width: 6),
+                              _ValueChip(value: varText, color: varColor),
+                              const SizedBox(width: 28),
+                            ],
                           ),
                         ),
                       ],
@@ -501,52 +630,56 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
           ),
         ),
 
+        const SizedBox(height: 20),
         if (showReview) ...[
           const SizedBox(height: 20),
           _SpentVsBudgetReviewCard(
             months: widget.reviewMonths,
             includeSavings: settings.includeSavingsInBudgetReview,
+            budgetedOnly: _budgetedOnlyReview, // new
             money: widget.money,
             money0: widget.money0,
             onToggleSavings: () => _toggleIncludeSavings(settings),
+            onToggleBudgetedOnly:
+                () => // new
+                    setState(() => _budgetedOnlyReview = !_budgetedOnlyReview),
           ),
-        ],
+          if (widget.showCostNature) ...[
+            const SizedBox(height: 20),
+            _ProjectedExpenseMixCard(
+              monthLabel: widget.monthLabel,
+              mixFixed: widget.mixFixed,
+              mixVariable: widget.mixVariable,
+              mixSavings: widget.mixSavings,
+              mixHistory: widget.mixHistory,
+              money: widget.money,
+              money0: widget.money0,
+              isDark: widget.isDark,
+            ),
+          ],
 
-        if (widget.showCostNature) ...[
-          const SizedBox(height: 20),
-          _ProjectedExpenseMixCard(
-            monthLabel: widget.monthLabel,
-            mixFixed: widget.mixFixed,
-            mixVariable: widget.mixVariable,
-            mixSavings: widget.mixSavings,
-            mixHistory: widget.mixHistory,
-            money: widget.money,
-            money0: widget.money0,
-            isDark: widget.isDark,
-          ),
-        ],
-
-        if (widget.appMode == AppMode.projection) ...[
-          const SizedBox(height: 20),
-          _CategoryTrendsCard(
-            appMode: widget.appMode,
-            trendMonthLabels: widget.trendMonthLabels,
-            topTrends: widget.topTrends,
-            hiddenTrendIds: _hiddenTrendIds,
-            isDark: widget.isDark,
-            onToggle: (id) {
-              setState(() {
-                if (_hiddenTrendIds.contains(id)) {
-                  _hiddenTrendIds.remove(id);
-                } else {
-                  final visible =
-                      widget.topTrends.length - _hiddenTrendIds.length;
-                  if (visible <= 1) return;
-                  _hiddenTrendIds.add(id);
-                }
-              });
-            },
-          ),
+          if (widget.appMode == AppMode.projection) ...[
+            const SizedBox(height: 20),
+            _CategoryTrendsCard(
+              appMode: widget.appMode,
+              trendMonthLabels: widget.trendMonthLabels,
+              topTrends: widget.topTrends,
+              hiddenTrendIds: _hiddenTrendIds,
+              isDark: widget.isDark,
+              onToggle: (id) {
+                setState(() {
+                  if (_hiddenTrendIds.contains(id)) {
+                    _hiddenTrendIds.remove(id);
+                  } else {
+                    final visible =
+                        widget.topTrends.length - _hiddenTrendIds.length;
+                    if (visible <= 1) return;
+                    _hiddenTrendIds.add(id);
+                  }
+                });
+              },
+            ),
+          ],
         ],
       ],
     );
@@ -643,16 +776,20 @@ class _TotalBarColorDialogState extends State<_TotalBarColorDialog> {
 class _SpentVsBudgetReviewCard extends StatelessWidget {
   final List<BudgetReviewMonth> months;
   final bool includeSavings;
+  final bool budgetedOnly; // new
   final String Function(double) money;
   final String Function(double) money0;
   final VoidCallback onToggleSavings;
+  final VoidCallback onToggleBudgetedOnly; // new
 
   const _SpentVsBudgetReviewCard({
     required this.months,
     required this.includeSavings,
+    required this.budgetedOnly,
     required this.money,
     required this.money0,
     required this.onToggleSavings,
+    required this.onToggleBudgetedOnly,
   });
 
   @override
@@ -661,16 +798,19 @@ class _SpentVsBudgetReviewCard extends StatelessWidget {
     var under = 0, over = 0, even = 0;
     var net = 0.0;
     var peak = 0.0;
+
     for (final m in months) {
-      net += m.delta;
-      if (m.delta.abs() < 0.005) {
+      final spent = budgetedOnly ? (m.spent - m.unbudgeted) : m.spent;
+      final delta = m.budget - spent;
+      net += delta;
+      if (delta.abs() < 0.005) {
         even++;
-      } else if (m.delta > 0) {
+      } else if (delta > 0) {
         under++;
       } else {
         over++;
       }
-      if (m.spent > peak) peak = m.spent;
+      if (spent > peak) peak = spent;
       if (m.budget > peak) peak = m.budget;
     }
     final netZ = net.abs() < 0.005 ? 0.0 : net;
@@ -700,12 +840,24 @@ class _SpentVsBudgetReviewCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  includeSavings
-                      ? 'Total spent vs targets · includes savings'
-                      : 'Total spent vs targets',
+                  budgetedOnly
+                      ? (includeSavings
+                            ? 'Budgeted spend vs targets · includes savings'
+                            : 'Budgeted spend vs targets')
+                      : (includeSavings
+                            ? 'Total spent vs targets · includes savings'
+                            : 'Total spent vs targets'),
                   style: TextStyle(fontSize: 14, color: colors.textSecondary),
                 ),
               ),
+              FilterChip(
+                label: const Text('Budgeted only'),
+                selected: budgetedOnly,
+                onSelected: (_) => onToggleBudgetedOnly(),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              const SizedBox(width: 8),
               FilterChip(
                 label: const Text('Include savings'),
                 selected: includeSavings,
@@ -730,6 +882,7 @@ class _SpentVsBudgetReviewCard extends StatelessWidget {
                     peak: peak < 1 ? 1 : peak,
                     money: money,
                     money0: money0,
+                    budgetedOnly: budgetedOnly, // pass through
                   ),
               ],
             ),
@@ -762,23 +915,27 @@ class _ReviewMonthRow extends StatelessWidget {
   final double peak;
   final String Function(double) money;
   final String Function(double) money0;
+  final bool budgetedOnly;
 
   const _ReviewMonthRow({
     required this.month,
     required this.peak,
     required this.money,
     required this.money0,
+    required this.budgetedOnly,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final delta = month.delta.abs() < 0.005 ? 0.0 : month.delta;
-    final over = delta < 0;
-    final accent = delta == 0
+    final spent = budgetedOnly ? (month.spent - month.unbudgeted) : month.spent;
+    final delta = (month.budget - spent);
+    final deltaZ = delta.abs() < 0.005 ? 0.0 : delta;
+    final over = deltaZ < 0;
+    final accent = deltaZ == 0
         ? colors.textPrimary
-        : (delta > 0 ? colors.successColor : colors.dangerColor);
-    final word = delta == 0 ? 'even' : (delta > 0 ? 'under' : 'over');
+        : (deltaZ > 0 ? colors.successColor : colors.dangerColor);
+    final word = deltaZ == 0 ? 'even' : (deltaZ > 0 ? 'under' : 'over');
     final wordLabel = '${word[0].toUpperCase()}${word.substring(1)}';
 
     return Tooltip(
@@ -792,10 +949,10 @@ class _ReviewMonthRow extends StatelessWidget {
           fill: colors.surfaceElevated,
           accent: accent,
           rows: [
-            ('Spent', money(month.spent)),
+            ('Spent', money(spent)),
             ('Budget', money(month.budget)),
-            (wordLabel, money(delta.abs())),
-            ('Unbudgeted', money(month.unbudgeted)),
+            (wordLabel, money(deltaZ.abs())),
+            if (!budgetedOnly) ('Unbudgeted', money(month.unbudgeted)),
           ],
         ),
       ),
@@ -820,7 +977,7 @@ class _ReviewMonthRow extends StatelessWidget {
                 builder: (context, constraints) {
                   final w = constraints.maxWidth;
                   final trackW = (month.budget / peak) * w;
-                  final fillW = (month.spent / peak) * w;
+                  final fillW = (spent / peak) * w;
                   return SizedBox(
                     height: 16,
                     child: Stack(
@@ -835,7 +992,7 @@ class _ReviewMonthRow extends StatelessWidget {
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
-                        if (month.spent >= 0.005)
+                        if (spent >= 0.005)
                           Container(
                             width: fillW.clamp(0.0, w),
                             height: 16,
@@ -867,7 +1024,7 @@ class _ReviewMonthRow extends StatelessWidget {
             SizedBox(
               width: 118,
               child: Text(
-                '${money0(month.spent)} / ${money0(month.budget)}',
+                '${money0(spent)} / ${money0(month.budget)}',
                 textAlign: TextAlign.right,
                 style: const TextStyle(
                   fontSize: 12,
@@ -879,9 +1036,9 @@ class _ReviewMonthRow extends StatelessWidget {
             SizedBox(
               width: 72,
               child: Text(
-                delta == 0
+                deltaZ == 0
                     ? money0(0)
-                    : '${delta > 0 ? '+' : '−'}${money0(delta.abs())}',
+                    : '${deltaZ > 0 ? '+' : '−'}${money0(deltaZ.abs())}',
                 textAlign: TextAlign.right,
                 style: TextStyle(
                   fontSize: 12,
@@ -1094,6 +1251,43 @@ class _CategoryTrendsCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _ValueChip extends StatelessWidget {
+  final String value;
+  final Color color;
+
+  const _ValueChip({required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Expanded(
+      child: Tooltip(
+        message: value == '—' ? '' : value,
+        waitDuration: const Duration(milliseconds: 400),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          decoration: BoxDecoration(
+            color: colors.surfaceElevated,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: colors.border),
+          ),
+          child: Text(
+            value,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -391,7 +391,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                           'Privacy',
                           'App structure',
                           'Timechainrecords@protonmail.com',
-                          'Version 0.2.9',
+                          'Version 0.2.10',
                         ]))
                       Padding(
                         padding: const EdgeInsets.only(top: 24),
@@ -439,7 +439,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                       GestureDetector(
                         onLongPress: _onVersionLongPress,
                         child: Text(
-                          'Version 0.2.9',
+                          'Version 0.2.10',
                           style: TextStyle(
                             fontSize: 13,
                             color: colors.textSecondary,

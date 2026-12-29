@@ -7,6 +7,7 @@ import '../../core/utils/snackbars.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
+import '../session_view_state.dart';
 import '../widgets/add_projected_dialog.dart';
 import '../../core/utils/category_color.dart';
 
@@ -38,14 +39,31 @@ class ProjectedListScreen extends ConsumerStatefulWidget {
 }
 
 class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
-  String _query = '';
-  String? _selectedCategoryId;
-  CostNature? _selectedCostNature;
-  bool _showEnded = false;
-  _PlanFilter _filter = _PlanFilter.all;
+  String _query = SessionViewState.planSearch.trim().toLowerCase();
+  late final TextEditingController _searchController = TextEditingController(
+    text: SessionViewState.planSearch,
+  );
+  String? _selectedCategoryId = SessionViewState.planCategoryId;
+  CostNature? _selectedCostNature = SessionViewState.planCostNature == null
+      ? null
+      : CostNature.values[SessionViewState.planCostNature!];
+  bool _showEnded = SessionViewState.planShowEnded;
+  _PlanFilter _filter = _PlanFilter.values[SessionViewState.planFilter];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    // Remember the current filters for as long as the app is open.
+    SessionViewState.planCategoryId = _selectedCategoryId;
+    SessionViewState.planCostNature = _selectedCostNature?.index;
+    SessionViewState.planShowEnded = _showEnded;
+    SessionViewState.planFilter = _filter.index;
+
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final today = DateTime.now();
@@ -89,8 +107,11 @@ class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
                     border: Border.all(color: colors.border),
                   ),
                   child: TextField(
-                    onChanged: (value) =>
-                        setState(() => _query = value.trim().toLowerCase()),
+                    controller: _searchController,
+                    onChanged: (value) {
+                      SessionViewState.planSearch = value;
+                      setState(() => _query = value.trim().toLowerCase());
+                    },
                     decoration: const InputDecoration(
                       hintText: 'Search...',
                       prefixIcon: Icon(Icons.search, size: 20),

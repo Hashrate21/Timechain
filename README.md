@@ -44,7 +44,7 @@ It is **not** a Mint/YNAB/Monarch replacement with bank sync, mobile-first desig
 | Platform | Status |
 |----------|--------|
 | **Windows** | Primary beta builds (GitHub Releases zip) |
-| **macOS** | Unsigned CI artifact available on Releases (Right-click → Open) |
+| **macOS** | Unsigned CI artifact available on Releases (System Settings → Privacy & Security → Open Anyway) |
 | Mobile | Not in scope for v0.x |
 
 ---
@@ -60,8 +60,13 @@ Windows may show **SmartScreen** (“Windows protected your PC”) because the b
 ### macOS (friend beta)
 
 1. Download the **macOS** artifact from the same Release (or Actions).  
-2. Unzip → **Right-click the app → Open** (unsigned; Gatekeeper will warn).  
-3. Notarization is **not** done for beta.
+2. Unzip, then open the app. It may be named `budget_app`.  
+3. If macOS says **“budget_app” Not Opened** because **Apple could not verify** it is free of malware, click **Done**, not **Move to Trash**. That warning means the beta is unsigned and not notarized. It does not mean Apple found malware.  
+4. Open the **Apple menu → System Settings → Privacy & Security**, then scroll down to **Security**.  
+5. Next to the note that the app was blocked, click **Open Anyway**, confirm, and enter the Mac password if asked.  
+6. After that, the app opens with a normal double-click. **Open Anyway** is only shown for about an hour after the blocked launch. If it is missing, open the app again, click **Done**, and go back to Privacy & Security.  
+7. On macOS Sequoia and later, **Right-click → Open** no longer gets past this warning.  
+8. Notarization is **not** done for beta.
 
 **Updating:** download the newer zip and replace the app folder. Your budget files stay under the app documents path (see below)—they are not inside the zip.
 
@@ -152,7 +157,7 @@ The projection timeline is **account-agnostic** on purpose: “will we make it t
 
 | Kind | Example | Meaning |
 |------|---------|---------|
-| **App version** | `0.2.10` / `0.2.x` | User-facing, GitHub release tags |
+| **App version** | `0.2.11` / `0.2.x` | User-facing, GitHub release tags |
 | **Build number** | `+N` in `pubspec.yaml` | Monotonic package build; does not reset |
 | **DB schema** | e.g. `18` | Internal migrations only (includes `is_savings` on categories) |
 

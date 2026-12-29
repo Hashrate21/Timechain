@@ -8,6 +8,7 @@ import '../../domain/entities/actual_transaction.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
+import '../session_view_state.dart';
 import '../widgets/add_actual_transaction_dialog.dart';
 import '../../core/utils/account_icons.dart';
 
@@ -21,13 +22,29 @@ class ActualTransactionsScreen extends ConsumerStatefulWidget {
 
 class _ActualTransactionsScreenState
     extends ConsumerState<ActualTransactionsScreen> {
-  String _query = '';
-  String? _selectedAccountId;
-  TransactionType? _typeFilter;
-  bool _savingsFilter = false;
+  String _query = SessionViewState.transactionsSearch.trim().toLowerCase();
+  late final TextEditingController _searchController = TextEditingController(
+    text: SessionViewState.transactionsSearch,
+  );
+  String? _selectedAccountId = SessionViewState.transactionsAccountId;
+  TransactionType? _typeFilter = SessionViewState.transactionsTypeFilter == null
+      ? null
+      : TransactionType.values[SessionViewState.transactionsTypeFilter!];
+  bool _savingsFilter = SessionViewState.transactionsSavingsFilter;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    // Remember the current filters for as long as the app is open.
+    SessionViewState.transactionsAccountId = _selectedAccountId;
+    SessionViewState.transactionsTypeFilter = _typeFilter?.index;
+    SessionViewState.transactionsSavingsFilter = _savingsFilter;
+
     final colors = AppColors.of(context);
     final transactionsAsync = ref.watch(actualTransactionsProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
@@ -63,8 +80,11 @@ class _ActualTransactionsScreenState
                     border: Border.all(color: colors.border),
                   ),
                   child: TextField(
-                    onChanged: (value) =>
-                        setState(() => _query = value.trim().toLowerCase()),
+                    controller: _searchController,
+                    onChanged: (value) {
+                      SessionViewState.transactionsSearch = value;
+                      setState(() => _query = value.trim().toLowerCase());
+                    },
                     decoration: const InputDecoration(
                       hintText: 'Search transactions...',
                       prefixIcon: Icon(Icons.search, size: 20),

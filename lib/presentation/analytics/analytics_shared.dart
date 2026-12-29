@@ -72,6 +72,29 @@ class CategoryTrend {
   });
 }
 
+/// One expense category's spending and effective budget for each of the
+/// 6 trend months, used by the Category budget history card.
+class CategoryBudgetHistory {
+  final String id;
+  final String name;
+  final Color color;
+  final List<double> spent;
+
+  /// Effective budget per month (manual Set wins, otherwise projection
+  /// when that is the default). Null when the category has no budget.
+  final List<double?> budget;
+
+  CategoryBudgetHistory({
+    required this.id,
+    required this.name,
+    required this.color,
+    required this.spent,
+    required this.budget,
+  });
+
+  double get totalSpent => spent.fold<double>(0, (s, v) => s + v);
+}
+
 class CombinedRow {
   final String id;
   final String name;

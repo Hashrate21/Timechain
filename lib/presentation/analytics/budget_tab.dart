@@ -9,6 +9,7 @@ import '../../domain/entities/app_settings.dart';
 import '../providers/app_providers.dart';
 import '../widgets/category_treemap.dart';
 import 'analytics_shared.dart';
+import '../session_view_state.dart';
 
 class BudgetTab extends ConsumerStatefulWidget {
   final String monthLabel;
@@ -75,13 +76,13 @@ class BudgetTab extends ConsumerStatefulWidget {
 }
 
 class _BudgetTabState extends ConsumerState<BudgetTab> {
-  CategoryView _view = CategoryView.share;
+  CategoryView _view = CategoryView.values[SessionViewState.budgetView];
   String? _hoveredId;
-  String? _selectedId;
-  final Set<String> _hiddenTrendIds = {};
+  String? _selectedId = SessionViewState.budgetSelectedId;
+  final Set<String> _hiddenTrendIds = SessionViewState.budgetHiddenTrendIds;
 
   bool _hoveringTotal = false; // ← add here
-  bool _budgetedOnlyReview = false;
+  bool _budgetedOnlyReview = SessionViewState.budgetedOnlyReview;
 
   String _dashZero(double v, String Function(double) money0) {
     // ← and this
@@ -172,7 +173,10 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                   ViewToggle(
                     view: _view,
                     showRanked: false,
-                    onChanged: (v) => setState(() => _view = v),
+                    onChanged: (v) => setState(() {
+                      _view = v;
+                      SessionViewState.budgetView = v.index;
+                    }),
                   ),
                   const Spacer(),
                   Text(
@@ -215,6 +219,7 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                     onTap: (id) {
                       setState(() {
                         _selectedId = _selectedId == id ? null : id;
+                        SessionViewState.budgetSelectedId = _selectedId;
                       });
                     },
                   )
@@ -241,6 +246,7 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                       onTap: (id) {
                         setState(() {
                           _selectedId = _selectedId == id ? null : id;
+                          SessionViewState.budgetSelectedId = _selectedId;
                         });
                       },
                     ),
@@ -254,6 +260,7 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
                   onTap: (id) {
                     setState(() {
                       _selectedId = _selectedId == id ? null : id;
+                      SessionViewState.budgetSelectedId = _selectedId;
                     });
                   },
                 ),
@@ -642,7 +649,10 @@ class _BudgetTabState extends ConsumerState<BudgetTab> {
             onToggleSavings: () => _toggleIncludeSavings(settings),
             onToggleBudgetedOnly:
                 () => // new
-                    setState(() => _budgetedOnlyReview = !_budgetedOnlyReview),
+                setState(() {
+                  _budgetedOnlyReview = !_budgetedOnlyReview;
+                  SessionViewState.budgetedOnlyReview = _budgetedOnlyReview;
+                }),
           ),
           if (widget.showCostNature) ...[
             const SizedBox(height: 20),

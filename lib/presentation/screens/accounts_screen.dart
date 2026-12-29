@@ -7,6 +7,7 @@ import '../../core/utils/account_icons.dart';
 import '../../core/utils/money_format.dart';
 import '../../core/utils/snackbars.dart';
 import '../../domain/entities/account.dart';
+import '../session_view_state.dart';
 import '../../domain/entities/actual_transaction.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
@@ -21,7 +22,7 @@ class AccountsScreen extends ConsumerStatefulWidget {
 }
 
 class _AccountsScreenState extends ConsumerState<AccountsScreen> {
-  bool _externalsExpanded = true;
+  bool _externalsExpanded = SessionViewState.externalsExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -212,9 +213,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                           _ExternalAccountsSection(
                             externals: externals,
                             expanded: _externalsExpanded,
-                            onToggleExpanded: () => setState(
-                              () => _externalsExpanded = !_externalsExpanded,
-                            ),
+                            onToggleExpanded: () => setState(() {
+                              _externalsExpanded = !_externalsExpanded;
+                              SessionViewState.externalsExpanded =
+                                  _externalsExpanded;
+                            }),
                             onAdd: () async {
                               await showDialog(
                                 context: context,

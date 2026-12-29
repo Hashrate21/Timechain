@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../widgets/debt_repayment_calculator.dart';
 import '../widgets/savings_growth_calculator.dart';
+import '../session_view_state.dart';
 
 class ToolsScreen extends StatefulWidget {
   const ToolsScreen({super.key});
@@ -18,11 +19,19 @@ class _ToolsScreenState extends State<ToolsScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: SessionViewState.toolsTab.clamp(0, 1),
+    );
+    _tabs.addListener(() {
+      SessionViewState.toolsTab = _tabs.index;
+    });
   }
 
   @override
   void dispose() {
+    SessionViewState.toolsTab = _tabs.index;
     _tabs.dispose();
     super.dispose();
   }

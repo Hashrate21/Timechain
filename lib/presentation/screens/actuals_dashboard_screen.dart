@@ -7,6 +7,7 @@ import '../../domain/entities/actual_transaction.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
+import '../session_view_state.dart';
 import '../../core/utils/chart_tooltip.dart';
 
 enum _InsightWindow { month, days14, days30 }
@@ -21,7 +22,8 @@ class ActualsDashboardScreen extends ConsumerStatefulWidget {
 
 class _ActualsDashboardScreenState
     extends ConsumerState<ActualsDashboardScreen> {
-  _InsightWindow _window = _InsightWindow.month;
+  _InsightWindow _window =
+      _InsightWindow.values[SessionViewState.insightWindow];
 
   static const _monthShortNames = [
     'Jan',
@@ -431,10 +433,11 @@ class _ActualsDashboardScreenState
                                             label: monthChipLabel,
                                             selected:
                                                 _window == _InsightWindow.month,
-                                            onTap: () => setState(
-                                              () => _window =
-                                                  _InsightWindow.month,
-                                            ),
+                                            onTap: () => setState(() {
+                                              _window = _InsightWindow.month;
+                                              SessionViewState.insightWindow =
+                                                  _window.index;
+                                            }),
                                           ),
                                           const SizedBox(width: 6),
                                           _WindowChip(
@@ -442,10 +445,11 @@ class _ActualsDashboardScreenState
                                             selected:
                                                 _window ==
                                                 _InsightWindow.days14,
-                                            onTap: () => setState(
-                                              () => _window =
-                                                  _InsightWindow.days14,
-                                            ),
+                                            onTap: () => setState(() {
+                                              _window = _InsightWindow.days14;
+                                              SessionViewState.insightWindow =
+                                                  _window.index;
+                                            }),
                                           ),
                                           const SizedBox(width: 6),
                                           _WindowChip(
@@ -453,10 +457,11 @@ class _ActualsDashboardScreenState
                                             selected:
                                                 _window ==
                                                 _InsightWindow.days30,
-                                            onTap: () => setState(
-                                              () => _window =
-                                                  _InsightWindow.days30,
-                                            ),
+                                            onTap: () => setState(() {
+                                              _window = _InsightWindow.days30;
+                                              SessionViewState.insightWindow =
+                                                  _window.index;
+                                            }),
                                           ),
                                         ],
                                       ),

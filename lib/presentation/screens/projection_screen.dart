@@ -8,6 +8,7 @@ import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../../domain/services/projection_service.dart';
 import '../providers/app_providers.dart';
+import '../session_view_state.dart';
 
 class ProjectionScreen extends ConsumerStatefulWidget {
   const ProjectionScreen({super.key});
@@ -17,7 +18,7 @@ class ProjectionScreen extends ConsumerStatefulWidget {
 }
 
 class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
-  String? _selectedCategoryId;
+  String? _selectedCategoryId = SessionViewState.projectionCategoryId;
 
   Future<void> _persistRange(AppSettings settings) async {
     if (!settings.rememberProjectionRange) return;
@@ -494,8 +495,10 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                           if (_selectedCategoryId != null) ...[
                             const SizedBox(width: 12),
                             TextButton.icon(
-                              onPressed: () =>
-                                  setState(() => _selectedCategoryId = null),
+                              onPressed: () => setState(() {
+                                _selectedCategoryId = null;
+                                SessionViewState.projectionCategoryId = null;
+                              }),
                               icon: const Icon(Icons.filter_alt_off, size: 18),
                               label: Text(
                                 categoryNames[_selectedCategoryId] ?? 'Clear',
@@ -729,6 +732,8 @@ class _ProjectionScreenState extends ConsumerState<ProjectionScreen> {
                                     setState(() {
                                       _selectedCategoryId =
                                           _selectedCategoryId == id ? null : id;
+                                      SessionViewState.projectionCategoryId =
+                                          _selectedCategoryId;
                                     });
                                   },
                                   onPaidChanged: (value) async {

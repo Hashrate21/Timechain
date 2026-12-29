@@ -6,6 +6,7 @@ import '../../core/utils/money_format.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
+import '../session_view_state.dart';
 
 enum _RailFilter { all, income, expense, savings }
 
@@ -19,7 +20,7 @@ class ProjectedSeriesSidePanel extends ConsumerStatefulWidget {
 
 class _ProjectedSeriesSidePanelState
     extends ConsumerState<ProjectedSeriesSidePanel> {
-  _RailFilter _filter = _RailFilter.all;
+  _RailFilter _filter = _RailFilter.values[SessionViewState.planRailFilter];
 
   @override
   Widget build(BuildContext context) {
@@ -285,7 +286,10 @@ class _ProjectedSeriesSidePanelState
     return FilterChip(
       label: Text(label),
       selected: selected,
-      onSelected: (_) => setState(() => _filter = value),
+      onSelected: (_) => setState(() {
+        _filter = value;
+        SessionViewState.planRailFilter = value.index;
+      }),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       padding: const EdgeInsets.symmetric(horizontal: 4),

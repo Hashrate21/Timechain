@@ -10,6 +10,7 @@ import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../analytics/activity_tab.dart';
 import '../analytics/analytics_shared.dart';
+import '../session_view_state.dart';
 import '../analytics/budget_tab.dart';
 import '../analytics/comparison_tab.dart';
 import '../providers/app_providers.dart';
@@ -23,7 +24,7 @@ class AnalyticsScreen extends ConsumerStatefulWidget {
 }
 
 class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
-  AnalyticsTab _tab = AnalyticsTab.budget;
+  AnalyticsTab _tab = AnalyticsTab.values[SessionViewState.analyticsTab];
 
   static const _piePalette = <Color>[
     Color(0xFF3B82F6),
@@ -111,7 +112,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               _tab == AnalyticsTab.comparison)) {
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted) {
-                            setState(() => _tab = AnalyticsTab.budget);
+                            setState(() {
+                              _tab = AnalyticsTab.budget;
+                              SessionViewState.analyticsTab = _tab.index;
+                            });
                           }
                         });
                       }
@@ -758,6 +762,117 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         );
                       }
 
+                      // ── category budget history (6 trend months) ─────
+                      final historyMonthLabels = <String>[];
+                      final historySpent = <String, List<double>>{};
+                      final historyBudget = <String, List<double?>>{};
+                      if (appMode != AppMode.projection) {
+                        for (int i = trendMonths - 1; i >= 0; i--) {
+                          final monthDate = DateTime(year, month - i, 1);
+                          final monthIndex = trendMonths - 1 - i;
+                          historyMonthLabels.add(
+                            _monthShort[monthDate.month - 1],
+                          );
+                          final start = DateTime(
+                            monthDate.year,
+                            monthDate.month,
+                            1,
+                          );
+                          final end = DateTime(
+                            monthDate.year,
+                            monthDate.month + 1,
+                            0,
+                          );
+                          final monthYm =
+                              '${monthDate.year}-${monthDate.month.toString().padLeft(2, '0')}';
+                          final monthBudgets =
+                              ref
+                                  .watch(categoryBudgetsProvider(monthYm))
+                                  .valueOrNull ??
+                              <String, double>{};
+
+                          final monthProjected = <String, double>{};
+                          try {
+                            final occ = service.expand(
+                              templates: templates,
+                              start: start,
+                              end: end,
+                            );
+                            for (final o in occ) {
+                              if (o.type != TransactionType.expense) continue;
+                              if (skippedIds.contains(o.id)) continue;
+                              monthProjected[o.categoryId] =
+                                  (monthProjected[o.categoryId] ?? 0) +
+                                  o.amount;
+                            }
+                          } catch (_) {}
+
+                          final monthSpent = <String, double>{};
+                          for (final t in transactions) {
+                            if (t.type != TransactionType.expense) continue;
+                            if (t.date.year != monthDate.year ||
+                                t.date.month != monthDate.month) {
+                              continue;
+                            }
+                            monthSpent[t.categoryId] =
+                                (monthSpent[t.categoryId] ?? 0) + t.amount;
+                          }
+
+                          for (final cat in categories) {
+                            if (cat.isIncome ||
+                                cat.isTransfer ||
+                                cat.isSavings) {
+                              continue;
+                            }
+                            final eff = effectiveTarget(
+                              categoryId: cat.id,
+                              useProjectionAsDefault: useProjectionDefault,
+                              manualBudgets: monthBudgets,
+                              projectedByCategory: monthProjected,
+                            );
+                            historySpent.putIfAbsent(
+                              cat.id,
+                              () => List<double>.filled(trendMonths, 0),
+                            );
+                            historyBudget.putIfAbsent(
+                              cat.id,
+                              () => List<double?>.filled(trendMonths, null),
+                            );
+                            historySpent[cat.id]![monthIndex] =
+                                monthSpent[cat.id] ?? 0;
+                            historyBudget[cat.id]![monthIndex] = eff.hasTarget
+                                ? eff.amount
+                                : null;
+                          }
+                        }
+                      }
+
+                      final categoryBudgetHistory = <CategoryBudgetHistory>[];
+                      for (final cat in categories) {
+                        final sp = historySpent[cat.id];
+                        final bg = historyBudget[cat.id];
+                        if (sp == null || bg == null) continue;
+                        final hasSpending = sp.any((v) => v > 0.005);
+                        final hasBudget = bg.any((v) => v != null);
+                        if (!hasSpending && !hasBudget) continue;
+                        categoryBudgetHistory.add(
+                          CategoryBudgetHistory(
+                            id: cat.id,
+                            name: cat.name,
+                            color: catCol(cat.color).start,
+                            spent: sp,
+                            budget: bg,
+                          ),
+                        );
+                      }
+                      categoryBudgetHistory.sort((a, b) {
+                        final bySpend = b.totalSpent.compareTo(a.totalSpent);
+                        if (bySpend != 0) return bySpend;
+                        return a.name.toLowerCase().compareTo(
+                          b.name.toLowerCase(),
+                        );
+                      });
+
                       final accounts =
                           ref.watch(accountsProvider).valueOrNull ??
                           <Account>[];
@@ -883,7 +998,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               tab: _tab,
                               showActivity: showActivity,
                               showComparison: showComparison,
-                              onChanged: (t) => setState(() => _tab = t),
+                              onChanged: (t) => setState(() {
+                                _tab = t;
+                                SessionViewState.analyticsTab = t.index;
+                              }),
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -941,6 +1059,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               netRows: netRows,
                               trendMonthLabels: trendMonthLabels,
                               topTrends: topTrends,
+                              historyMonthLabels: historyMonthLabels,
+                              categoryBudgetHistory: categoryBudgetHistory,
                               transferHistoryLabels: transferHistoryLabels,
                               transferHistoryByAccount:
                                   transferHistoryByAccount,

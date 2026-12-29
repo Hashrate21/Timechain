@@ -10,6 +10,7 @@ import '../../domain/entities/category.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
 import '../widgets/add_category_dialog.dart';
+import '../session_view_state.dart';
 import '../../core/utils/category_color.dart';
 
 class CategoriesScreen extends ConsumerWidget {
@@ -107,12 +108,12 @@ class CategoriesScreen extends ConsumerWidget {
                 ],
               ),
               const Spacer(),
-              const Spacer(),
               ElevatedButton.icon(
                 onPressed: () {
                   showDialog(
                     context: context,
-                    builder: (context) => const AddCategoryDialog(),
+                    builder: (context) =>
+                        AddCategoryDialog(initialMonth: month),
                   );
                 },
                 icon: const Icon(Icons.add, size: 18),
@@ -198,6 +199,74 @@ class CategoriesScreen extends ConsumerWidget {
                                 (paidProjectedByCategory[o.categoryId] ?? 0) +
                                 o.amount;
                           }
+
+                          // Items that make up each card's amount, for the
+                          // expandable detail list. Mirrors the fill rules:
+                          // Projection mode counts paid projection occurrences,
+                          // Actuals and Combined count actual transactions.
+                          final detailsByCategory =
+                              <String, List<_CategoryDetailItem>>{};
+                          void addDetail(
+                            String categoryId,
+                            _CategoryDetailItem item,
+                          ) {
+                            detailsByCategory
+                                .putIfAbsent(categoryId, () => [])
+                                .add(item);
+                          }
+
+                          if (usePaidFill) {
+                            for (final o in occurrences) {
+                              if (skippedIds.contains(o.id)) continue;
+                              if (!paidIds.contains(o.id)) continue;
+                              addDetail(
+                                o.categoryId,
+                                _CategoryDetailItem(
+                                  date: o.date,
+                                  description: o.name,
+                                  amount: o.amount,
+                                  type: o.type,
+                                ),
+                              );
+                            }
+                          } else {
+                            final seenTransferPairs = <String>{};
+                            for (final t in transactions) {
+                              if (t.date.year != month.year ||
+                                  t.date.month != month.month) {
+                                continue;
+                              }
+                              if (t.type == TransactionType.transfer) {
+                                final pair = t.transferPairId;
+                                if (pair != null &&
+                                    !seenTransferPairs.add(pair)) {
+                                  continue;
+                                }
+                              }
+                              addDetail(
+                                t.categoryId,
+                                _CategoryDetailItem(
+                                  date: t.date,
+                                  description: t.name,
+                                  amount: t.type == TransactionType.transfer
+                                      ? t.amount.abs()
+                                      : t.amount,
+                                  type: t.type,
+                                ),
+                              );
+                            }
+                          }
+                          for (final list in detailsByCategory.values) {
+                            list.sort((a, b) {
+                              final byDate = a.date.compareTo(b.date);
+                              if (byDate != 0) return byDate;
+                              return a.description.compareTo(b.description);
+                            });
+                          }
+
+                          final emptyDetailText = usePaidFill
+                              ? 'No items marked Paid in $monthLabel'
+                              : 'No actual transactions in $monthLabel';
 
                           if (categories.isEmpty) {
                             return Center(
@@ -295,7 +364,12 @@ class CategoriesScreen extends ConsumerWidget {
                                 const SizedBox(height: 10),
                                 ...expenseCats.map(
                                   (c) => _CategoryCard(
+                                    key: ValueKey(c.id),
                                     category: c,
+                                    details:
+                                        detailsByCategory[c.id] ?? const [],
+                                    emptyDetailText: emptyDetailText,
+                                    budgetMonth: month,
                                     fillAmount: usePaidFill
                                         ? (paidProjectedByCategory[c.id] ?? 0)
                                         : (spentByCategory[c.id] ?? 0),
@@ -329,7 +403,12 @@ class CategoriesScreen extends ConsumerWidget {
                                 const SizedBox(height: 10),
                                 ...savingsCats.map(
                                   (c) => _CategoryCard(
+                                    key: ValueKey(c.id),
                                     category: c,
+                                    details:
+                                        detailsByCategory[c.id] ?? const [],
+                                    emptyDetailText: emptyDetailText,
+                                    budgetMonth: month,
                                     fillAmount: usePaidFill
                                         ? (paidProjectedByCategory[c.id] ?? 0)
                                         : (spentByCategory[c.id] ?? 0),
@@ -350,7 +429,12 @@ class CategoriesScreen extends ConsumerWidget {
                                 const SizedBox(height: 10),
                                 ...incomeCats.map(
                                   (c) => _CategoryCard(
+                                    key: ValueKey(c.id),
                                     category: c,
+                                    details:
+                                        detailsByCategory[c.id] ?? const [],
+                                    emptyDetailText: emptyDetailText,
+                                    budgetMonth: month,
                                     fillAmount: 0,
                                     projected: 0,
                                     manualBudget: 0,
@@ -367,7 +451,12 @@ class CategoriesScreen extends ConsumerWidget {
                                 const SizedBox(height: 10),
                                 ...transferCats.map(
                                   (c) => _CategoryCard(
+                                    key: ValueKey(c.id),
                                     category: c,
+                                    details:
+                                        detailsByCategory[c.id] ?? const [],
+                                    emptyDetailText: emptyDetailText,
+                                    budgetMonth: month,
                                     fillAmount: 0,
                                     projected: 0,
                                     manualBudget: 0,
@@ -417,8 +506,25 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _CategoryCard extends ConsumerWidget {
+class _CategoryDetailItem {
+  final DateTime date;
+  final String description;
+  final double amount;
+  final TransactionType type;
+
+  const _CategoryDetailItem({
+    required this.date,
+    required this.description,
+    required this.amount,
+    required this.type,
+  });
+}
+
+class _CategoryCard extends ConsumerStatefulWidget {
   final Category category;
+  final List<_CategoryDetailItem> details;
+  final String emptyDetailText;
+  final DateTime budgetMonth;
   final double fillAmount;
   final double projected;
   final double manualBudget;
@@ -429,7 +535,11 @@ class _CategoryCard extends ConsumerWidget {
   final String yearMonth;
 
   const _CategoryCard({
+    super.key,
     required this.category,
+    required this.details,
+    required this.emptyDetailText,
+    required this.budgetMonth,
     required this.fillAmount,
     required this.projected,
     required this.manualBudget,
@@ -441,7 +551,24 @@ class _CategoryCard extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CategoryCard> createState() => _CategoryCardState();
+}
+
+class _CategoryCardState extends ConsumerState<_CategoryCard> {
+  late bool _expanded = SessionViewState.expandedCategoryIds.contains(
+    widget.category.id,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final category = widget.category;
+    final fillAmount = widget.fillAmount;
+    final projected = widget.projected;
+    final manualBudget = widget.manualBudget;
+    final useProjectionDefault = widget.useProjectionDefault;
+    final showProgress = widget.showProgress;
+    final treatOverAsDanger = widget.treatOverAsDanger;
+    final yearMonth = widget.yearMonth;
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final settings =
@@ -478,197 +605,353 @@ class _CategoryCard extends ConsumerWidget {
       TargetSource.none => '',
     };
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 14,
-                height: 14,
-                decoration: catColor.decoration(),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  category.name,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              if (showProgress)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: hasPlan
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              sourceShort,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: money(fillAmount),
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: overWarn
-                                          ? colors.dangerColor
-                                          : colors.textPrimary,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: ' / ${money(eff.amount)}',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: overWarn
-                                          ? colors.dangerColor
-                                          : colors.textPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      : (fillAmount > 0
-                            ? Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: money(fillAmount),
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: colors.textPrimary,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: ' / —',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : const SizedBox.shrink()),
-                ),
-              PopupMenuButton<String>(
-                icon: Icon(
-                  Icons.more_vert,
-                  size: 20,
-                  color: colors.textSecondary,
-                ),
-                onSelected: (value) async {
-                  final repo = ref.read(categoryRepositoryProvider);
-
-                  if (value == 'edit') {
-                    showDialog(
-                      context: context,
-                      builder: (context) =>
-                          AddCategoryDialog(existing: category),
-                    );
-                  }
-
-                  if (value == 'delete') {
-                    final name = category.name;
-                    final toRestore = category;
-
-                    await repo.delete(category.id);
-                    ref.invalidate(categoriesProvider);
-                    ref.invalidate(categoryBudgetsProvider(yearMonth));
-                    ref.invalidate(currentMonthCategoryBudgetsProvider);
-
-                    if (!context.mounted) return;
-                    showUndoSnackBar(
-                      context,
-                      message: '"$name" deleted',
-                      onUndo: () async {
-                        await repo.insert(toRestore);
-                        ref.invalidate(categoriesProvider);
-                      },
-                    );
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Delete', style: TextStyle(color: Colors.red)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          if (showProgress && hasPlan) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                height: 6,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: colors.border),
+        ),
+        child: InkWell(
+          onTap: () => setState(() {
+            _expanded = !_expanded;
+            if (_expanded) {
+              SessionViewState.expandedCategoryIds.add(widget.category.id);
+            } else {
+              SessionViewState.expandedCategoryIds.remove(widget.category.id);
+            }
+          }),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    ColoredBox(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : Colors.black.withValues(alpha: 0.08),
+                    Container(
+                      width: 14,
+                      height: 14,
+                      decoration: catColor.decoration(),
                     ),
-                    FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: progress > 1 ? 1.0 : progress,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: overWarn
-                              ? null
-                              : (catColor.isGradient ? null : catColor.start),
-                          gradient: overWarn
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0xFFEF4444),
-                                    Color(0xFFF87171),
-                                  ],
-                                )
-                              : (catColor.isGradient
-                                    ? LinearGradient(
-                                        colors: [catColor.start, catColor.end!],
-                                      )
-                                    : null),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        category.name,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
+                    if (showProgress)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: hasPlan
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    sourceShort,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: money(fillAmount),
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: overWarn
+                                                ? colors.dangerColor
+                                                : colors.textPrimary,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: ' / ${money(eff.amount)}',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: overWarn
+                                                ? colors.dangerColor
+                                                : colors.textPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : (fillAmount > 0
+                                  ? Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: money(fillAmount),
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                          TextSpan(
+                                            text: ' / —',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                              color: colors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : const SizedBox.shrink()),
+                      ),
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        size: 20,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      icon: Icon(
+                        Icons.more_vert,
+                        size: 20,
+                        color: colors.textSecondary,
+                      ),
+                      onSelected: (value) async {
+                        final repo = ref.read(categoryRepositoryProvider);
+
+                        if (value == 'edit') {
+                          showDialog(
+                            context: context,
+                            builder: (context) => AddCategoryDialog(
+                              existing: category,
+                              initialMonth: widget.budgetMonth,
+                            ),
+                          );
+                        }
+
+                        if (value == 'delete') {
+                          final name = category.name;
+                          final toRestore = category;
+
+                          await repo.delete(category.id);
+                          ref.invalidate(categoriesProvider);
+                          ref.invalidate(categoryBudgetsProvider(yearMonth));
+                          ref.invalidate(currentMonthCategoryBudgetsProvider);
+
+                          if (!context.mounted) return;
+                          showUndoSnackBar(
+                            context,
+                            message: '"$name" deleted',
+                            onUndo: () async {
+                              await repo.insert(toRestore);
+                              ref.invalidate(categoriesProvider);
+                            },
+                          );
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Delete',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ),
+                if (showProgress && hasPlan) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      height: 6,
+                      width: double.infinity,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ColoredBox(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.black.withValues(alpha: 0.08),
+                          ),
+                          FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: progress > 1 ? 1.0 : progress,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: overWarn
+                                    ? null
+                                    : (catColor.isGradient
+                                          ? null
+                                          : catColor.start),
+                                gradient: overWarn
+                                    ? const LinearGradient(
+                                        colors: [
+                                          Color(0xFFEF4444),
+                                          Color(0xFFF87171),
+                                        ],
+                                      )
+                                    : (catColor.isGradient
+                                          ? LinearGradient(
+                                              colors: [
+                                                catColor.start,
+                                                catColor.end!,
+                                              ],
+                                            )
+                                          : null),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                if (_expanded) ...[
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: colors.border),
+                  const SizedBox(height: 8),
+                  _buildDetails(
+                    colors: colors,
+                    budget: hasPlan ? eff.amount : null,
+                    treatOverAsDanger: treatOverAsDanger,
+                    money: money,
+                  ),
+                ],
+              ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
+    );
+  }
+
+  Widget _buildDetails({
+    required AppColors colors,
+    required double? budget,
+    required bool treatOverAsDanger,
+    required String Function(double) money,
+  }) {
+    // Expense and savings cards count expense-type items, matching the
+    // card's spent/funded amount. Income and transfer cards list their
+    // own income or transfer items for the month.
+    final wantedType = widget.category.isTransfer
+        ? TransactionType.transfer
+        : widget.category.isIncome
+        ? TransactionType.income
+        : TransactionType.expense;
+    final details = widget.details.where((d) => d.type == wantedType).toList();
+    if (details.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          widget.emptyDetailText,
+          style: TextStyle(fontSize: 13, color: colors.textSecondary),
+        ),
+      );
+    }
+
+    final showRemaining = budget != null;
+    final headerStyle = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: colors.textSecondary,
+    );
+
+    Widget row({
+      required Widget date,
+      required Widget description,
+      required Widget amount,
+      Widget? remaining,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            SizedBox(width: 90, child: date),
+            Expanded(child: description),
+            const SizedBox(width: 12),
+            SizedBox(width: 100, child: amount),
+            if (showRemaining) ...[
+              const SizedBox(width: 12),
+              SizedBox(width: 100, child: remaining),
+            ],
+          ],
+        ),
+      );
+    }
+
+    final rows = <Widget>[
+      row(
+        date: Text('Date', style: headerStyle),
+        description: Text('Description', style: headerStyle),
+        amount: Text('Amount', textAlign: TextAlign.right, style: headerStyle),
+        remaining: Text(
+          'Remaining',
+          textAlign: TextAlign.right,
+          style: headerStyle,
+        ),
+      ),
+    ];
+
+    var running = 0.0;
+    for (final d in details) {
+      running += d.amount;
+      final left = showRemaining ? budget - running : 0.0;
+      final dateStr =
+          '${d.date.year}-${d.date.month.toString().padLeft(2, '0')}-${d.date.day.toString().padLeft(2, '0')}';
+      rows.add(
+        row(
+          date: Text(
+            dateStr,
+            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+          ),
+          description: Text(
+            d.description,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          ),
+          amount: Text(
+            money(d.amount),
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          ),
+          remaining: Text(
+            money(left),
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: left < 0 && treatOverAsDanger
+                  ? colors.dangerColor
+                  : colors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
     );
   }
 }

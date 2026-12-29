@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/database/theme_unlocks.dart';
 import '../../domain/entities/app_settings.dart';
 import '../providers/app_providers.dart';
+import '../session_view_state.dart';
 
 class HelpScreen extends ConsumerStatefulWidget {
   const HelpScreen({super.key});
@@ -14,12 +15,31 @@ class HelpScreen extends ConsumerStatefulWidget {
   ConsumerState<HelpScreen> createState() => _HelpScreenState();
 }
 
-class _HelpScreenState extends ConsumerState<HelpScreen> {
-  final _searchController = TextEditingController();
-  String _query = '';
+class _HelpScreenState extends ConsumerState<HelpScreen>
+    with SingleTickerProviderStateMixin {
+  late final _searchController = TextEditingController(
+    text: SessionViewState.helpSearch,
+  );
+  late String _query = SessionViewState.helpSearch.trim().toLowerCase();
+  late final TabController _tabs;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: SessionViewState.helpTab.clamp(0, 2),
+    );
+    _tabs.addListener(() {
+      SessionViewState.helpTab = _tabs.index;
+    });
+  }
 
   @override
   void dispose() {
+    SessionViewState.helpTab = _tabs.index;
+    _tabs.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -105,6 +125,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         'Enter real transactions as they appear in your accounts.',
         'Allocate expenses to categories, track balances over time, '
             'then use Analytics and the dashboard to see where money goes.',
+        'Copy, in a transaction’s ⋮ menu, opens the add dialog pre-filled with that transaction. Saving adds a new transaction and leaves the original unchanged.',
       ]),
       _GuideSection('Actual templates', [
         'Save common actuals as templates (name, amount, category, account).',
@@ -278,182 +299,185 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         .where((e) => _matchAny([e.term, ...e.definitions]))
         .toList();
 
-    return DefaultTabController(
-      length: 3,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
-            child: Text(
-              'Thank you for choosing Timechain',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: colors.textPrimary,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
+          child: Text(
+            'Thank you for choosing Timechain',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: colors.textPrimary,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 12, 32, 8),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (v) {
+              SessionViewState.helpSearch = v;
+              setState(() => _query = v.trim().toLowerCase());
+            },
+            decoration: InputDecoration(
+              hintText: 'Search guide & glossary…',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        SessionViewState.helpSearch = '';
+                        setState(() => _query = '');
+                      },
+                    ),
+              isDense: true,
+              filled: true,
+              fillColor: colors.background,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: colors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: colors.border),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(32, 12, 32, 8),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-              decoration: InputDecoration(
-                hintText: 'Search guide & glossary…',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear',
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
+        ),
+        TabBar(
+          controller: _tabs,
+          isScrollable: true,
+          labelColor: colors.primary,
+          unselectedLabelColor: colors.textSecondary,
+          indicatorColor: colors.primary,
+          tabs: const [
+            Tab(text: 'User Guide'),
+            Tab(text: 'Glossary'),
+            Tab(text: 'About'),
+          ],
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              _ScrollBody(
+                children: [
+                  if (filteredGuide.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: Text(
+                        'No guide topics match “${_searchController.text.trim()}”',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colors.textSecondary,
+                        ),
                       ),
-                isDense: true,
-                filled: true,
-                fillColor: colors.background,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: colors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide(color: colors.border),
-                ),
+                    )
+                  else
+                    for (final s in filteredGuide) ...[
+                      _Heading(s.title),
+                      _Para(s.lines),
+                    ],
+                ],
               ),
-            ),
-          ),
-          TabBar(
-            isScrollable: true,
-            labelColor: colors.primary,
-            unselectedLabelColor: colors.textSecondary,
-            indicatorColor: colors.primary,
-            tabs: const [
-              Tab(text: 'User Guide'),
-              Tab(text: 'Glossary'),
-              Tab(text: 'About'),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                _ScrollBody(
-                  children: [
-                    if (filteredGuide.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 24),
-                        child: Text(
-                          'No guide topics match “${_searchController.text.trim()}”',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colors.textSecondary,
-                          ),
+              _ScrollBody(
+                children: [
+                  if (filteredGlossary.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: Text(
+                        'No glossary terms match “${_searchController.text.trim()}”',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colors.textSecondary,
                         ),
-                      )
-                    else
-                      for (final s in filteredGuide) ...[
-                        _Heading(s.title),
-                        _Para(s.lines),
-                      ],
-                  ],
-                ),
-                _ScrollBody(
-                  children: [
-                    if (filteredGlossary.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 24),
-                        child: Text(
-                          'No glossary terms match “${_searchController.text.trim()}”',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      )
-                    else
-                      for (final e in filteredGlossary)
-                        _Term(e.term, e.definitions),
-                  ],
-                ),
-                _ScrollBody(
-                  children: [
-                    if (_query.isNotEmpty &&
-                        !_matchAny([
-                          'Timechain',
-                          'Personal budget app for projections and actuals.',
-                          'Why?',
-                          'projection engine',
-                          'How much do I have until payday',
-                          'Core',
-                          'Privacy',
-                          'App structure',
-                          'Timechainrecords@protonmail.com',
-                          'Version 0.2.10',
-                        ]))
-                      Padding(
-                        padding: const EdgeInsets.only(top: 24),
-                        child: Text(
-                          'No About content matches “${_searchController.text.trim()}”',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      )
-                    else ...[
-                      _Heading('Timechain'),
-                      _Para([
-                        'Desktop budgeting built around a forward cashflow timeline — projections and actuals, offline.',
-                      ]),
-                      const SizedBox(height: 8),
-                      _Term('Why?', [
-                        'The projection engine is the core of the app.',
-                        'It was hard to find a tool that clearly answers: ',
-                        '   "How much do I have until payday?" ',
-                        '   "Can I make it to the end of the month?" ',
-                        '   "How much can I save?"',
-                        'Timechain was built for those questions.',
-                      ]),
-                      _Term('Core', [
-                        'Privacy first — no subscription, no accounts, no sign-ups, '
-                            'no web version, no bank linking.',
-                        'All data stays with you on your device.',
-                      ]),
-                      _Term('App structure', [
-                        'Two tools in one: a forward-looking projection engine, '
-                            'and a past-looking spending analyzer.',
-                        'Use Combined mode for the best of both.',
-                      ]),
-                      const SizedBox(height: 12),
-                      Text(
+                      ),
+                    )
+                  else
+                    for (final e in filteredGlossary)
+                      _Term(e.term, e.definitions),
+                ],
+              ),
+              _ScrollBody(
+                children: [
+                  if (_query.isNotEmpty &&
+                      !_matchAny([
+                        'Timechain',
+                        'Personal budget app for projections and actuals.',
+                        'Why?',
+                        'projection engine',
+                        'How much do I have until payday',
+                        'Core',
+                        'Privacy',
+                        'App structure',
                         'Timechainrecords@protonmail.com',
+                        'Version 0.2.11',
+                      ]))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: Text(
+                        'No About content matches “${_searchController.text.trim()}”',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    )
+                  else ...[
+                    _Heading('Timechain'),
+                    _Para([
+                      'Desktop budgeting built around a forward cashflow timeline — projections and actuals, offline.',
+                    ]),
+                    const SizedBox(height: 8),
+                    _Term('Why?', [
+                      'The projection engine is the core of the app.',
+                      'It was hard to find a tool that clearly answers: ',
+                      '   "How much do I have until payday?" ',
+                      '   "Can I make it to the end of the month?" ',
+                      '   "How much can I save?"',
+                      'Timechain was built for those questions.',
+                    ]),
+                    _Term('Core', [
+                      'Privacy first — no subscription, no accounts, no sign-ups, '
+                          'no web version, no bank linking.',
+                      'All data stays with you on your device.',
+                    ]),
+                    _Term('App structure', [
+                      'Two tools in one: a forward-looking projection engine, '
+                          'and a past-looking spending analyzer.',
+                      'Use Combined mode for the best of both.',
+                    ]),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Timechainrecords@protonmail.com',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onLongPress: _onVersionLongPress,
+                      child: Text(
+                        'Version 0.2.11',
                         style: TextStyle(
                           fontSize: 13,
                           color: colors.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      GestureDetector(
-                        onLongPress: _onVersionLongPress,
-                        child: Text(
-                          'Version 0.2.10',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ],
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -44,7 +44,7 @@ void main() async {
       center: true,
       backgroundColor: Colors.transparent,
       skipTaskbar: false,
-      title: 'Budget App',
+      title: 'Timechain',
     );
 
     await windowManager.waitUntilReadyToShow(options, () async {
@@ -79,7 +79,7 @@ class BudgetApp extends ConsumerWidget {
             : AppColorScheme.defaultBlue;
 
         return MaterialApp(
-          title: 'Budget App',
+          title: 'Timechain',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(scheme),
           darkTheme: AppTheme.dark(scheme),

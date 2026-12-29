@@ -13,7 +13,16 @@ class AddCategoryDialog extends ConsumerStatefulWidget {
   final bool?
   forceIsIncome; // true = income, false = expense, null = user picks
 
-  const AddCategoryDialog({super.key, this.existing, this.forceIsIncome});
+  /// Month the "Budget applies to" selector starts on. When null (opened
+  /// from a screen with no Categories month), it starts on the current month.
+  final DateTime? initialMonth;
+
+  const AddCategoryDialog({
+    super.key,
+    this.existing,
+    this.forceIsIncome,
+    this.initialMonth,
+  });
 
   @override
   ConsumerState<AddCategoryDialog> createState() => _AddCategoryDialogState();
@@ -51,8 +60,8 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _budgetMonth = DateTime(now.year, now.month);
+    final initial = widget.initialMonth ?? DateTime.now();
+    _budgetMonth = DateTime(initial.year, initial.month);
 
     if (isEditing) {
       final c = widget.existing!;

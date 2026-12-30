@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/description_utils.dart';
 import '../../data/database/budget_paths.dart';
 import '../../data/database/database_helper.dart';
 import '../../domain/entities/app_settings.dart';
@@ -25,6 +26,15 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _descriptionSearchController = TextEditingController();
+  String _descriptionSearch = '';
+
+  @override
+  void dispose() {
+    _descriptionSearchController.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -170,6 +180,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(settingsProvider);
+    final descriptions = ref.watch(actualDescriptionsProvider);
     final colors = AppColors.of(context);
     final activePath = ref.watch(activeBudgetPathProvider);
     final budgetName = BudgetPaths.displayName(
@@ -502,6 +513,128 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ],
                 ),
+              ),
+
+              const SizedBox(height: 28),
+
+              const _SectionTitle(title: 'Descriptions'),
+              const SizedBox(height: 12),
+              _SettingsCard(
+                child: descriptions.isEmpty
+                    ? const _SettingRow(
+                        icon: Icons.notes_rounded,
+                        title: 'No descriptions yet',
+                        subtitle:
+                            'Descriptions from your transactions will appear here',
+                        trailing: SizedBox.shrink(),
+                      )
+                    : Builder(
+                        builder: (context) {
+                          final query = _descriptionSearch.trim().toLowerCase();
+                          final shown = query.isEmpty
+                              ? descriptions
+                              : descriptions
+                                    .where(
+                                      (d) =>
+                                          d.name.toLowerCase().contains(query),
+                                    )
+                                    .toList();
+                          return Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  14,
+                                  16,
+                                  10,
+                                ),
+                                child: TextField(
+                                  controller: _descriptionSearchController,
+                                  decoration: InputDecoration(
+                                    hintText: 'Search descriptions',
+                                    prefixIcon: const Icon(
+                                      Icons.search_rounded,
+                                      size: 20,
+                                    ),
+                                    suffixIcon: _descriptionSearch.isEmpty
+                                        ? null
+                                        : IconButton(
+                                            tooltip: 'Clear search',
+                                            icon: const Icon(
+                                              Icons.close_rounded,
+                                              size: 18,
+                                            ),
+                                            onPressed: () {
+                                              _descriptionSearchController
+                                                  .clear();
+                                              setState(
+                                                () => _descriptionSearch = '',
+                                              );
+                                            },
+                                          ),
+                                    isDense: true,
+                                    border: const OutlineInputBorder(),
+                                  ),
+                                  onChanged: (v) =>
+                                      setState(() => _descriptionSearch = v),
+                                ),
+                              ),
+                              const Divider(height: 1),
+                              if (shown.isEmpty)
+                                const _SettingRow(
+                                  icon: Icons.search_off_rounded,
+                                  title: 'No matching descriptions',
+                                  subtitle: 'Try a different search',
+                                  trailing: SizedBox.shrink(),
+                                )
+                              else
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 360,
+                                  ),
+                                  child: ListView.separated(
+                                    shrinkWrap: true,
+                                    padding: EdgeInsets.zero,
+                                    itemCount: shown.length,
+                                    separatorBuilder: (_, _) =>
+                                        const Divider(height: 1),
+                                    itemBuilder: (context, i) {
+                                      final d = shown[i];
+                                      return _SettingRow(
+                                        icon: Icons.notes_rounded,
+                                        title: d.name,
+                                        subtitle:
+                                            '${d.count} ${d.count == 1 ? 'transaction' : 'transactions'}',
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _ValueButton(
+                                              value: 'Rename',
+                                              onTap: () => _renameDescription(
+                                                d,
+                                                descriptions,
+                                              ),
+                                            ),
+                                            if (descriptions.length > 1) ...[
+                                              const SizedBox(width: 8),
+                                              _ValueButton(
+                                                value: 'Merge into…',
+                                                onTap: () => _mergeDescription(
+                                                  d,
+                                                  descriptions,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
               ),
 
               const SizedBox(height: 28),
@@ -1151,6 +1284,221 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (i < 0) i = 0; // locked scheme no longer visible → start of free list
     final next = order[(i + 1) % order.length];
     await _save(settings.copyWith(colorScheme: next));
+  }
+
+  Future<void> _renameDescription(
+    DescriptionCount description,
+    List<DescriptionCount> allDescriptions,
+  ) async {
+    final controller = TextEditingController(text: description.name);
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rename description'),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Description',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (entered == null || entered.isEmpty || entered == description.name) {
+      return;
+    }
+    if (!mounted) return;
+
+    final existingMatch = findMatchingDescription(
+      entered,
+      allDescriptions,
+      exclude: description.name,
+    );
+
+    final txWord = description.count == 1 ? 'transaction' : 'transactions';
+
+    if (existingMatch != null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Merge into existing description?'),
+          content: Text(
+            '"$entered" matches existing description "$existingMatch". '
+            'This will merge "${description.name}" into "$existingMatch" '
+            'and update ${description.count} $txWord.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Merge'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+
+      final updated = await ref
+          .read(actualTransactionsProvider.notifier)
+          .renameOrMergeDescription(
+            fromName: description.name,
+            toName: existingMatch,
+          );
+      if (!mounted) return;
+      final updatedWord = updated == 1 ? 'transaction' : 'transactions';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Merged "${description.name}" into "$existingMatch" ($updated $updatedWord updated)',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rename description?'),
+        content: Text(
+          'Rename "${description.name}" to "$entered"? '
+          'This will update ${description.count} $txWord.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Rename'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final updated = await ref
+        .read(actualTransactionsProvider.notifier)
+        .renameOrMergeDescription(
+          fromName: description.name,
+          toName: entered,
+        );
+    if (!mounted) return;
+    final updatedWord = updated == 1 ? 'transaction' : 'transactions';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Renamed "${description.name}" to "$entered" ($updated $updatedWord updated)',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _mergeDescription(
+    DescriptionCount source,
+    List<DescriptionCount> allDescriptions,
+  ) async {
+    final targets = allDescriptions
+        .where((d) => d.name != source.name)
+        .toList();
+    if (targets.isEmpty) return;
+
+    var selectedTarget = targets.first.name;
+    final txWord = source.count == 1 ? 'transaction' : 'transactions';
+
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            title: Text('Merge "${source.name}" into…'),
+            content: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownMenu<String>(
+                    initialSelection: selectedTarget,
+                    width: 380,
+                    enableFilter: true,
+                    requestFocusOnTap: true,
+                    menuHeight: 280,
+                    label: const Text('Target description'),
+                    dropdownMenuEntries: [
+                      for (final t in targets)
+                        DropdownMenuEntry(
+                          value: t.name,
+                          label: '${t.name} (${t.count})',
+                        ),
+                    ],
+                    onSelected: (v) {
+                      if (v == null) return;
+                      setDialogState(() => selectedTarget = v);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'All ${source.count} $txWord with "${source.name}" will be '
+                    'changed to "$selectedTarget", and "${source.name}" will '
+                    'be removed from the list.',
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, selectedTarget),
+                child: const Text('Merge'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (chosen == null || !mounted) return;
+
+    final updated = await ref
+        .read(actualTransactionsProvider.notifier)
+        .renameOrMergeDescription(
+          fromName: source.name,
+          toName: chosen,
+        );
+    if (!mounted) return;
+    final updatedWord = updated == 1 ? 'transaction' : 'transactions';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Merged "${source.name}" into "$chosen" ($updated $updatedWord updated)',
+        ),
+      ),
+    );
   }
 }
 

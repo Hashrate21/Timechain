@@ -49,6 +49,7 @@ class Sidebar extends ConsumerWidget {
           section: combined ? 'Plan' : null,
         ),
         _NavItemData(Icons.list_alt_rounded, 'Schedule', 1),
+        _NavItemData(Icons.calendar_view_month_rounded, 'Outlook', 6),
       ]);
     }
 

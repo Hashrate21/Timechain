@@ -18,6 +18,7 @@ import 'presentation/screens/analytics_screen.dart';
 import 'presentation/screens/categories_screen.dart';
 import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/help_screen.dart';
+import 'presentation/screens/outlook_screen.dart';
 import 'presentation/screens/projected_list_screen.dart';
 import 'presentation/screens/projection_screen.dart';
 import 'presentation/screens/settings_screen.dart';
@@ -146,7 +147,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 final showCategoriesSide =
                     !_showHelp && wide && _selectedIndex == 90;
 
-                final onDashboard = !_showHelp && _selectedIndex == 0 && wide;
+                final onDashboard =
+                    !_showHelp &&
+                    _effectiveIndex(appMode, _selectedIndex) == 0 &&
+                    wide;
                 final showDashboardProjectionSide =
                     onDashboard &&
                     (appMode == AppMode.projection ||
@@ -207,7 +211,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                                 Text(
                                   _showHelp
                                       ? 'Guide'
-                                      : _getTitle(appMode, _selectedIndex),
+                                      : _getTitle(
+                                          appMode,
+                                          _effectiveIndex(
+                                            appMode,
+                                            _selectedIndex,
+                                          ),
+                                        ),
                                   style: const TextStyle(
                                     fontSize: 28,
                                     fontWeight: FontWeight.w700,
@@ -233,7 +243,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                           Expanded(
                             child: _showHelp
                                 ? const HelpScreen()
-                                : _buildContent(appMode, _selectedIndex),
+                                : _buildContent(
+                                    appMode,
+                                    _effectiveIndex(appMode, _selectedIndex),
+                                  ),
                           ),
                         ],
                       ),
@@ -267,6 +280,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
+  /// Outlook (6) only exists in Projection and Combined modes.
+  int _effectiveIndex(AppMode mode, int index) {
+    if (mode == AppMode.actuals && index == 6) return 0;
+    return index;
+  }
+
   String _getTitle(AppMode mode, int index) {
     if (index == 0) {
       if (mode == AppMode.combined) return 'Dashboards';
@@ -280,6 +299,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           return 'Schedule';
         case 3:
           return 'Projection';
+        case 6:
+          return 'Outlook';
       }
     }
 
@@ -328,6 +349,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           return const ProjectedListScreen();
         case 3:
           return const ProjectionScreen();
+        case 6:
+          return const OutlookScreen();
       }
     }
 

@@ -73,6 +73,26 @@ class ActualTransactionRepository {
     return tx;
   }
 
+  /// Renames the description [fromName] to [toName] (or merges into [toName]
+  /// if it already exists) on all non-transfer actual transactions that have
+  /// exactly that description, in one DB transaction. Planned/projected
+  /// transactions are not touched.
+  Future<int> renameOrMergeDescription({
+    required String fromName,
+    required String toName,
+  }) async {
+    final db = await dbHelper.database;
+    final now = DateTime.now().toIso8601String();
+    return db.transaction((txn) async {
+      return txn.update(
+        'actual_transactions',
+        {'name': toName, 'updated_at': now},
+        where: "name = ? AND type != 'transfer' AND transfer_pair_id IS NULL",
+        whereArgs: [fromName],
+      );
+    });
+  }
+
   ActualTransaction _fromMap(Map<String, dynamic> map) {
     return ActualTransaction(
       id: map['id'] as String,

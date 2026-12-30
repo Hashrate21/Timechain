@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/utils/description_utils.dart';
 import '../../data/database/database_helper.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/account_repository.dart';
@@ -335,12 +336,45 @@ class ActualTransactionsNotifier
     final current = state.value ?? [];
     state = AsyncData([...txs, ...current]);
   }
+
+  Future<int> renameOrMergeDescription({
+    required String fromName,
+    required String toName,
+  }) async {
+    final repo = ref.read(actualTransactionRepositoryProvider);
+    final updatedCount = await repo.renameOrMergeDescription(
+      fromName: fromName,
+      toName: toName,
+    );
+    state = AsyncData(await repo.getAll());
+    return updatedCount;
+  }
 }
 
 final actualTransactionsProvider =
     AsyncNotifierProvider<ActualTransactionsNotifier, List<ActualTransaction>>(
       ActualTransactionsNotifier.new,
     );
+
+/// Distinct descriptions used on non-transfer actual transactions in the open
+/// budget, with transaction counts, sorted alphabetically (case-insensitive).
+final actualDescriptionsProvider = Provider<List<DescriptionCount>>((ref) {
+  final txs = ref.watch(actualTransactionsProvider).valueOrNull ?? const [];
+  final counts = <String, int>{};
+  for (final tx in txs) {
+    if (tx.type == TransactionType.transfer || tx.transferPairId != null) {
+      continue;
+    }
+    final d = tx.name.trim();
+    if (d.isEmpty || isAutoTransferDescription(d)) continue;
+    counts[d] = (counts[d] ?? 0) + 1;
+  }
+  final list = counts.entries
+      .map((e) => DescriptionCount(e.key, e.value))
+      .toList();
+  list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return list;
+});
 
 final actualTemplateRepositoryProvider = Provider<ActualTemplateRepository>((
   ref,

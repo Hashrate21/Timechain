@@ -281,10 +281,15 @@ class _ActualsDashboardScreenState
                                       transactions: transactions,
                                       categoryIsSavings: categoryIsSavings,
                                       now: now,
+                                      count: SessionViewState.netByMonthLength,
                                     ),
                                     money: money,
                                     money0: (v) =>
                                         formatMoneyFromSettings(v, s),
+                                    compactMoney: (v) => _compactNet(v, s),
+                                    onLengthChanged: (v) => setState(() {
+                                      SessionViewState.netByMonthLength = v;
+                                    }),
                                   ),
                                 ),
                                 const SizedBox(width: 20),
@@ -633,9 +638,10 @@ class _ActualsDashboardScreenState
     required List<ActualTransaction> transactions,
     required Map<String, bool> categoryIsSavings,
     required DateTime now,
+    int count = 6,
   }) {
     final months = <_NetMonth>[];
-    for (var i = 5; i >= 0; i--) {
+    for (var i = count - 1; i >= 0; i--) {
       final d = DateTime(now.year, now.month - i, 1);
       months.add(
         _NetMonth(
@@ -1151,15 +1157,54 @@ class _NetMonth {
   double get net => income - expense;
 }
 
+// Short values for the 12-month view; exact amounts remain in the tooltips.
+String _compactNet(double v, AppSettings s) {
+  final abs = v.abs();
+  double magnitude = abs;
+  var suffix = '';
+  var decimals = 0;
+  if (abs >= 999950) {
+    magnitude = abs / 1000000;
+    suffix = 'M';
+    decimals = 1;
+  } else if (abs >= 999.5) {
+    magnitude = abs / 1000;
+    suffix = 'k';
+    decimals = 1;
+  }
+  if (decimals == 1 && magnitude.toStringAsFixed(1).endsWith('.0')) {
+    decimals = 0;
+  }
+  final core =
+      formatMoney(
+        magnitude,
+        symbol: s.currencySymbol,
+        showSymbol: s.showCurrencySymbol,
+        negativeFormat: s.negativeFormat,
+        decimals: decimals,
+      ) +
+      suffix;
+  if (v < 0) {
+    return s.negativeFormat == NegativeFormat.parentheses
+        ? '($core)'
+        : '-$core';
+  }
+  return '+$core';
+}
+
 class _NetByMonthCard extends StatelessWidget {
   final List<_NetMonth> months;
   final String Function(double) money;
   final String Function(double) money0;
+  final String Function(double) compactMoney;
+  final ValueChanged<int> onLengthChanged;
 
   const _NetByMonthCard({
     required this.months,
     required this.money,
     required this.money0,
+    required this.compactMoney,
+    required this.onLengthChanged,
   });
 
   @override
@@ -1192,10 +1237,29 @@ class _NetByMonthCard extends StatelessWidget {
                   color: colors.primary,
                 ),
               ),
-              const Spacer(),
-              Text(
-                'Last 6 months · income − expenses',
-                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+              const SizedBox(width: 12),
+              _NetMonthLengthToggle(
+                value: months.length,
+                onChanged: onLengthChanged,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  heightFactor: 1,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      'Last ${months.length} months · income − expenses',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -1213,6 +1277,8 @@ class _NetByMonthCard extends StatelessWidget {
                         peak: peak < 1 ? 1 : peak,
                         money: money,
                         money0: money0,
+                        compact: months.length > 6,
+                        compactMoney: compactMoney,
                       ),
                     ),
                 ],
@@ -1225,17 +1291,73 @@ class _NetByMonthCard extends StatelessWidget {
   }
 }
 
+class _NetMonthLengthToggle extends StatelessWidget {
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  const _NetMonthLengthToggle({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final n in const [3, 6, 12])
+            Tooltip(
+              message: 'Last $n months',
+              waitDuration: const Duration(milliseconds: 400),
+              child: GestureDetector(
+                onTap: () => onChanged(n),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: value == n ? colors.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '$n mo',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: value == n ? Colors.white : colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NetMonthCell extends StatelessWidget {
   final _NetMonth month;
   final double peak;
   final String Function(double) money;
   final String Function(double) money0;
+  final bool compact;
+  final String Function(double) compactMoney;
 
   const _NetMonthCell({
     required this.month,
     required this.peak,
     required this.money,
     required this.money0,
+    required this.compact,
+    required this.compactMoney,
   });
 
   @override
@@ -1267,7 +1389,7 @@ class _NetMonthCell extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1286,21 +1408,45 @@ class _NetMonthCell extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              month.label,
-              style: TextStyle(fontSize: 12, color: colors.textSecondary),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              zero ? money0(0) : '${net > 0 ? '+' : ''}${money0(net)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: accent,
+            if (compact) ...[
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  month.label,
+                  maxLines: 1,
+                  style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                ),
               ),
-            ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  zero ? money0(0) : compactMoney(net),
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ] else ...[
+              Text(
+                month.label,
+                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                zero ? money0(0) : '${net > 0 ? '+' : ''}${money0(net)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: accent,
+                ),
+              ),
+            ],
           ],
         ),
       ),

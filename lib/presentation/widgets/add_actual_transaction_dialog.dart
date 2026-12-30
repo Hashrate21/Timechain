@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/description_utils.dart';
 import '../../domain/entities/account.dart';
 import '../../domain/entities/actual_template.dart';
 import '../../domain/entities/actual_transaction.dart';
@@ -34,6 +35,7 @@ class _AddActualTransactionDialogState
     extends ConsumerState<AddActualTransactionDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _nameFocusNode = FocusNode();
   final _amountController = TextEditingController();
   final _notesController = TextEditingController(); // NEW
 
@@ -285,6 +287,7 @@ class _AddActualTransactionDialogState
   @override
   void dispose() {
     _nameController.dispose();
+    _nameFocusNode.dispose();
     _amountController.dispose();
     _notesController.dispose();
     super.dispose();
@@ -313,6 +316,10 @@ class _AddActualTransactionDialogState
     final colors = AppColors.of(context);
     final accountsAsync = ref.watch(accountsProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
+    final descriptionNames = ref
+        .watch(actualDescriptionsProvider)
+        .map((d) => d.name)
+        .toList();
     final templatesAsync = ref.watch(actualTemplatesProvider);
     final isIncome = _type == TransactionType.income;
 
@@ -514,11 +521,85 @@ class _AddActualTransactionDialogState
                     const SizedBox(height: _fieldGap),
                   ],
                   if (!isTransfer) ...[
-                    TextFormField(
-                      controller: _nameController,
-                      decoration: _inputDecoration('Description', colors),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty ? 'Required' : null,
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        return RawAutocomplete<String>(
+                          textEditingController: _nameController,
+                          focusNode: _nameFocusNode,
+                          optionsBuilder: (TextEditingValue textEditingValue) {
+                            return suggestDescriptions(
+                              textEditingValue.text,
+                              descriptionNames,
+                            );
+                          },
+                          fieldViewBuilder: (
+                            context,
+                            controller,
+                            focusNode,
+                            onFieldSubmitted,
+                          ) {
+                            return TextFormField(
+                              controller: controller,
+                              focusNode: focusNode,
+                              decoration: _inputDecoration(
+                                'Description',
+                                colors,
+                              ),
+                              validator: (v) => v == null || v.trim().isEmpty
+                                  ? 'Required'
+                                  : null,
+                              onFieldSubmitted: (_) => onFieldSubmitted(),
+                            );
+                          },
+                          optionsViewBuilder: (context, onSelected, options) {
+                            final optionList = options.toList();
+                            return Align(
+                              alignment: Alignment.topLeft,
+                              child: Material(
+                                elevation: 4,
+                                color: colors.surface,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  width: constraints.maxWidth,
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 180,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: colors.border),
+                                  ),
+                                  child: ListView.builder(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 4,
+                                    ),
+                                    shrinkWrap: true,
+                                    itemCount: optionList.length,
+                                    itemBuilder: (context, index) {
+                                      final option = optionList[index];
+                                      return InkWell(
+                                        onTap: () => onSelected(option),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 10,
+                                          ),
+                                          child: Text(
+                                            option,
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
                     ),
                     const SizedBox(height: _fieldGap),
                     TextFormField(
@@ -910,12 +991,17 @@ class _AddActualTransactionDialogState
         return;
       }
 
+      final descriptionValue = resolveCanonicalDescription(
+        _nameController.text,
+        ref.read(actualDescriptionsProvider),
+      );
+
       if (isEditing) {
         final updated = ActualTransaction(
           id: widget.existing!.id,
           date: _date,
           accountId: _selectedAccountId!,
-          name: _nameController.text.trim(),
+          name: descriptionValue,
           categoryId: _selectedCategoryId!,
           amount: double.parse(_amountController.text),
           type: _type,
@@ -930,7 +1016,7 @@ class _AddActualTransactionDialogState
           id: const Uuid().v4(),
           date: _date,
           accountId: _selectedAccountId!,
-          name: _nameController.text.trim(),
+          name: descriptionValue,
           categoryId: _selectedCategoryId!,
           amount: double.parse(_amountController.text),
           type: _type,

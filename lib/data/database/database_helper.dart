@@ -32,7 +32,7 @@ class DatabaseHelper {
 
     return openDatabase(
       _currentPath!,
-      version: 19,
+      version: 20,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -108,7 +108,7 @@ class DatabaseHelper {
     }
     _database = await openDatabase(
       path,
-      version: 19,
+      version: 20,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -319,6 +319,14 @@ class DatabaseHelper {
       } catch (_) {}
     }
 
+    if (oldVersion < 20) {
+      try {
+        await db.execute(
+          'ALTER TABLE actual_transactions ADD COLUMN vendor TEXT',
+        );
+      } catch (_) {}
+    }
+
     await _ensureBudgetMonthFlags(db);
 
     await _ensureBudgetMonthFlags(db);
@@ -408,6 +416,7 @@ class DatabaseHelper {
         amount REAL NOT NULL,
         type TEXT NOT NULL,
         notes TEXT,
+        vendor TEXT,
         transfer_pair_id TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,

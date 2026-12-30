@@ -31,6 +31,9 @@ class _ActualTransactionsScreenState
       ? null
       : TransactionType.values[SessionViewState.transactionsTypeFilter!];
   bool _savingsFilter = SessionViewState.transactionsSavingsFilter;
+  bool _byMonth = SessionViewState.transactionsByMonth;
+  DateTime _month = SessionViewState.transactionsMonth ??
+      DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   void dispose() {
@@ -44,6 +47,8 @@ class _ActualTransactionsScreenState
     SessionViewState.transactionsAccountId = _selectedAccountId;
     SessionViewState.transactionsTypeFilter = _typeFilter?.index;
     SessionViewState.transactionsSavingsFilter = _savingsFilter;
+    SessionViewState.transactionsByMonth = _byMonth;
+    SessionViewState.transactionsMonth = _month;
 
     final colors = AppColors.of(context);
     final transactionsAsync = ref.watch(actualTransactionsProvider);
@@ -137,7 +142,10 @@ class _ActualTransactionsScreenState
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 0, 32, 8),
-          child: Align(
+          child: Row(
+            children: [
+              Expanded(
+                child: Align(
             alignment: Alignment.centerLeft,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -200,6 +208,14 @@ class _ActualTransactionsScreenState
                 ],
               ),
             ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              _ViewModeToggle(
+                byMonth: _byMonth,
+                onChanged: (v) => setState(() => _byMonth = v),
+              ),
+            ],
           ),
         ),
         Padding(
@@ -243,6 +259,12 @@ class _ActualTransactionsScreenState
             error: (_, _) => const SizedBox.shrink(),
           ),
         ),
+        if (_byMonth) ...[
+          _MonthPickerBar(
+            month: _month,
+            onChanged: (m) => setState(() => _month = m),
+          ),
+        ] else
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Container(
@@ -295,7 +317,7 @@ class _ActualTransactionsScreenState
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        if (!_byMonth) const SizedBox(height: 8),
         Expanded(
           child: transactionsAsync.when(
             data: (transactions) {
@@ -344,6 +366,22 @@ class _ActualTransactionsScreenState
                 filtered = filtered
                     .where((r) => r.type == _typeFilter)
                     .toList();
+              }
+
+              if (_byMonth) {
+                final monthHasAny = rows.any(
+                  (r) =>
+                      r.date.year == _month.year &&
+                      r.date.month == _month.month,
+                );
+                return _buildMonthView(
+                  filtered: filtered,
+                  monthHasAny: monthHasAny,
+                  categoryNames: categoryNames,
+                  categoryIsSavings: categoryIsSavings,
+                  selectedCategoryId: selectedCategoryId,
+                  setCategoryFilter: setCategoryFilter,
+                );
               }
 
               final noFilters =
@@ -499,6 +537,101 @@ class _ActualTransactionsScreenState
 
     rows.sort((a, b) => b.date.compareTo(a.date));
     return rows;
+  }
+
+  Widget _buildMonthView({
+    required List<_ListRow> filtered,
+    required bool monthHasAny,
+    required Map<String, String> categoryNames,
+    required Map<String, bool> categoryIsSavings,
+    required String? selectedCategoryId,
+    required void Function(String?) setCategoryFilter,
+  }) {
+    final colors = AppColors.of(context);
+    final monthLabel = '${_monthNames[_month.month - 1]} ${_month.year}';
+
+    final inMonth = filtered
+        .where(
+          (r) => r.date.year == _month.year && r.date.month == _month.month,
+        )
+        .toList();
+
+    // Totals for the rows shown. Transfers are left out of the totals.
+    double income = 0;
+    double expenses = 0;
+    double savings = 0;
+    for (final r in inMonth) {
+      if (r.isTransfer) continue;
+      if (r.type == TransactionType.income) {
+        income += r.amount;
+      } else if (categoryIsSavings[r.categoryId] == true) {
+        savings += r.amount;
+      } else {
+        expenses += r.amount;
+      }
+    }
+    final net = income - expenses - savings;
+
+    final Widget body;
+    if (inMonth.isEmpty) {
+      body = Center(
+        child: Text(
+          monthHasAny ? 'No matches' : 'No transactions in $monthLabel',
+          style: TextStyle(color: colors.textSecondary),
+        ),
+      );
+    } else {
+      // Newest first, keeping the existing order within each day.
+      body = ListView.builder(
+        padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
+        itemCount: inMonth.length,
+        itemBuilder: (context, index) {
+          final row = inMonth[index];
+          return _CompactTransactionRow(
+            row: row,
+            categoryName: row.isTransfer
+                ? 'Transfer'
+                : (categoryNames[row.categoryId] ?? 'Unknown'),
+            isSavings: categoryIsSavings[row.categoryId] == true,
+            selectedCategoryId: selectedCategoryId,
+            selectedAccountId: _selectedAccountId,
+            onCategoryTap: (id) {
+              setCategoryFilter(selectedCategoryId == id ? null : id);
+            },
+            onAccountTap: (id) {
+              if (id == null) return;
+              setState(() {
+                _selectedAccountId = _selectedAccountId == id ? null : id;
+              });
+            },
+            onTransferTap: () {
+              setState(() {
+                _savingsFilter = false;
+                _typeFilter = _typeFilter == TransactionType.transfer
+                    ? null
+                    : TransactionType.transfer;
+              });
+              setCategoryFilter(null);
+            },
+          );
+        },
+      );
+    }
+
+    return Column(
+      children: [
+        _MonthSummaryStrip(
+          income: income,
+          expenses: expenses,
+          savings: savings,
+          net: net,
+          count: inMonth.length,
+        ),
+        if (inMonth.isNotEmpty) const _CompactHeader(),
+        const SizedBox(height: 4),
+        Expanded(child: body),
+      ],
+    );
   }
 }
 
@@ -867,6 +1000,552 @@ class _TransactionRowCard extends ConsumerWidget {
                   child: Text('Delete', style: TextStyle(color: Colors.red)),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const _monthShortNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// "All / By month" switch at the right end of the type filter row.
+class _ViewModeToggle extends StatelessWidget {
+  final bool byMonth;
+  final ValueChanged<bool> onChanged;
+
+  const _ViewModeToggle({required this.byMonth, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
+    Widget option(String label, bool value, String tooltip) {
+      final selected = byMonth == value;
+      return Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          onTap: () => onChanged(value),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? colors.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : colors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          option('All', false, 'All transactions'),
+          option('By month', true, 'One month at a time, compact'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Prev / next month arrows with a "December 2026" label.
+class _MonthPickerBar extends StatelessWidget {
+  final DateTime month;
+  final ValueChanged<DateTime> onChanged;
+
+  const _MonthPickerBar({required this.month, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 0, 32, 8),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Previous month',
+            onPressed: () => onChanged(DateTime(month.year, month.month - 1)),
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          SizedBox(
+            width: 150,
+            child: Text(
+              '${_monthNames[month.month - 1]} ${month.year}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Next month',
+            onPressed: () => onChanged(DateTime(month.year, month.month + 1)),
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Income, Expenses, Savings, Net and count for the rows shown in the month.
+class _MonthSummaryStrip extends ConsumerWidget {
+  final double income;
+  final double expenses;
+  final double savings;
+  final double net;
+  final int count;
+
+  const _MonthSummaryStrip({
+    required this.income,
+    required this.expenses,
+    required this.savings,
+    required this.net,
+    required this.count,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppColors.of(context);
+    final settings =
+        ref.watch(settingsProvider).valueOrNull ?? const AppSettings();
+    String money(double v) => formatMoneyFromSettings(v, settings);
+
+    Widget item(String label, String value, Color? color) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 24),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(fontSize: 12, color: colors.textSecondary),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: color ?? colors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    String plain(double v) => v.abs() < 0.005 ? '—' : money(v);
+    Color? plainColor(double v) =>
+        v.abs() < 0.005 ? colors.textSecondary : null;
+
+    final netZero = net.abs() < 0.005;
+    final netText = netZero ? '—' : '${net > 0 ? '+' : '−'}${money(net.abs())}';
+    final netColor = netZero
+        ? colors.textSecondary
+        : (net > 0 ? colors.successColor : colors.dangerColor);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 0, 32, 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: colors.border),
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              item('Income', plain(income), plainColor(income)),
+              item('Expenses', plain(expenses), plainColor(expenses)),
+              item('Savings', plain(savings), plainColor(savings)),
+              item('Net', netText, netColor),
+              Text(
+                '$count ${count == 1 ? 'transaction' : 'transactions'}',
+                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactHeader extends StatelessWidget {
+  const _CompactHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontWeight: FontWeight.w600, fontSize: 12);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.of(context).surface.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Row(
+          children: [
+            SizedBox(width: 60, child: Text('Date', style: style)),
+            Expanded(child: Text('Description', style: style)),
+            SizedBox(width: 6),
+            SizedBox(width: 110, child: Text('Account', style: style)),
+            SizedBox(width: 12),
+            SizedBox(width: 110, child: Text('Category', style: style)),
+            SizedBox(
+              width: 110,
+              child: Text('Amount', textAlign: TextAlign.right, style: style),
+            ),
+            SizedBox(width: 40),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Single-line row for the By month view. Same taps and ⋮ menu as the
+/// normal row card.
+class _CompactTransactionRow extends ConsumerWidget {
+  final _ListRow row;
+  final String categoryName;
+  final String? selectedCategoryId;
+  final String? selectedAccountId;
+  final ValueChanged<String> onCategoryTap;
+  final ValueChanged<String?> onAccountTap;
+  final VoidCallback onTransferTap;
+  final bool isSavings;
+
+  const _CompactTransactionRow({
+    required this.row,
+    required this.categoryName,
+    required this.isSavings,
+    required this.selectedCategoryId,
+    required this.selectedAccountId,
+    required this.onCategoryTap,
+    required this.onAccountTap,
+    required this.onTransferTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppColors.of(context);
+    final isIncome = row.type == TransactionType.income;
+    final isTransfer = row.isTransfer;
+    final settings =
+        ref.watch(settingsProvider).valueOrNull ?? const AppSettings();
+    String money(double v) => formatMoneyFromSettings(v, settings);
+
+    final dimmedByCategory =
+        !isTransfer &&
+        selectedCategoryId != null &&
+        selectedCategoryId != row.categoryId;
+    final dimmedByAccount =
+        selectedAccountId != null &&
+        (isTransfer
+            ? row.fromAccountId != selectedAccountId &&
+                  row.toAccountId != selectedAccountId
+            : row.accountId != selectedAccountId);
+    final dimmed = dimmedByCategory || dimmedByAccount;
+
+    final String amountText;
+    final Color amountColor;
+    if (isTransfer) {
+      amountText = money(row.amount);
+      amountColor = colors.textPrimary;
+    } else if (isIncome) {
+      amountText = '+${money(row.amount)}';
+      amountColor = colors.successColor;
+    } else {
+      amountText = money(-row.amount);
+      amountColor = colors.dangerColor;
+    }
+
+    final accountSelected =
+        !isTransfer &&
+        row.accountId != null &&
+        selectedAccountId == row.accountId;
+
+    return Opacity(
+      opacity: dimmed ? 0.35 : 1,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.border)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 60,
+              child: Text(
+                '${_monthShortNames[row.date.month - 1]} ${row.date.day}',
+                maxLines: 1,
+                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+              ),
+            ),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      row.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (row.primary.notes != null &&
+                      row.primary.notes!.trim().isNotEmpty)
+                    Tooltip(
+                      message: row.primary.notes!,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Icon(
+                          Icons.notes_rounded,
+                          size: 14,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 110,
+              child: isTransfer
+                  ? Text(
+                      row.accountLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.textSecondary,
+                      ),
+                    )
+                  : InkWell(
+                      onTap: () => onAccountTap(row.accountId),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 3,
+                          horizontal: 4,
+                        ),
+                        child: Text(
+                          row.accountLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: accountSelected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: colors.cyan,
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 110,
+              child: isTransfer
+                  ? InkWell(
+                      onTap: onTransferTap,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 3,
+                          horizontal: 4,
+                        ),
+                        child: Text(
+                          'Transfer',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight:
+                                row.type == TransactionType.transfer &&
+                                    selectedCategoryId == null
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    )
+                  : InkWell(
+                      onTap: () => onCategoryTap(row.categoryId),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 3,
+                          horizontal: 4,
+                        ),
+                        child: Row(
+                          children: [
+                            if (isSavings) ...[
+                              Container(
+                                width: 16,
+                                height: 16,
+                                alignment: Alignment.center,
+                                margin: const EdgeInsets.only(right: 4),
+                                decoration: BoxDecoration(
+                                  color: colors.compliment3.withValues(
+                                    alpha: 0.15,
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  'S',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: colors.compliment3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            Flexible(
+                              child: Text(
+                                categoryName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight:
+                                      selectedCategoryId == row.categoryId
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: colors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+            SizedBox(
+              width: 110,
+              child: Text(
+                amountText,
+                maxLines: 1,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: amountColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 32,
+              height: 30,
+              child: PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                iconSize: 18,
+                tooltip: 'Actions',
+                icon: Icon(
+                  Icons.more_vert,
+                  size: 18,
+                  color: colors.textSecondary,
+                ),
+                onSelected: (value) async {
+                  final notifier = ref.read(
+                    actualTransactionsProvider.notifier,
+                  );
+
+                  if (value == 'edit') {
+                    showDialog(
+                      context: context,
+                      builder: (context) =>
+                          AddActualTransactionDialog(existing: row.primary),
+                    );
+                  }
+
+                  if (value == 'copy') {
+                    showDialog(
+                      context: context,
+                      builder: (context) =>
+                          AddActualTransactionDialog(copyFrom: row.primary),
+                    );
+                  }
+
+                  if (value == 'delete') {
+                    final label = isTransfer ? 'Transfer' : row.description;
+                    final deleted = await notifier.delete(row.primary.id);
+
+                    if (!context.mounted) return;
+                    showUndoSnackBar(
+                      context,
+                      message: '"$label" deleted',
+                      onUndo: () async {
+                        await notifier.restoreMany(deleted);
+                      },
+                    );
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  const PopupMenuItem(value: 'copy', child: Text('Copy')),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete', style: TextStyle(color: Colors.red)),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

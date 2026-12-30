@@ -121,11 +121,16 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
         'Expense — enter expenses as you expect to pay them: monthly bills, spending estimates.',
         'Savings — planned "pay myself" outflow on a date. Budgeted savings that has to be accounted for, but is not living-cost spend.',
       ]),
+      _GuideSection('Outlook', [
+        'Under Plan in Combined or Projection mode. Shows projected income, expenses, savings, and net for each month over 3, 6, or 12 months, or a custom period of up to 12 months.',
+      ]),
       _GuideSection('Transactions', [
         'Enter real transactions as they appear in your accounts.',
         'Allocate expenses to categories, track balances over time, '
             'then use Analytics and the dashboard to see where money goes.',
         'Copy, in a transaction’s ⋮ menu, opens the add dialog pre-filled with that transaction. Saving adds a new transaction and leaves the original unchanged.',
+        'As you type a description, suggestions from descriptions you have used before appear, and a match is saved with the spelling you used before. Rename or merge descriptions in Settings → Descriptions.',
+        'Use All / By month above the list to see one month at a time in compact rows, newest first, with that month’s income, expenses, savings, and net.',
       ]),
       _GuideSection('Actual templates', [
         'Save common actuals as templates (name, amount, category, account).',
@@ -416,7 +421,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
                         'Privacy',
                         'App structure',
                         'Timechainrecords@protonmail.com',
-                        'Version 0.2.11',
+                        'Version 0.2.12',
                       ]))
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
@@ -464,7 +469,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
                     GestureDetector(
                       onLongPress: _onVersionLongPress,
                       child: Text(
-                        'Version 0.2.11',
+                        'Version 0.2.12',
                         style: TextStyle(
                           fontSize: 13,
                           color: colors.textSecondary,

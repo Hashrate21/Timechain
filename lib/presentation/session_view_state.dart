@@ -49,6 +49,8 @@ class SessionViewState {
   static String? transactionsAccountId;
   static int? transactionsTypeFilter; // index of TransactionType
   static bool transactionsSavingsFilter = false;
+  static bool transactionsByMonth = false;
+  static DateTime? transactionsMonth; // null = current month
 
   // Plan (projected list).
   static String planSearch = '';
@@ -63,8 +65,18 @@ class SessionViewState {
   // Projection.
   static String? projectionCategoryId;
 
+  // Outlook.
+  static DateTime? outlookStartMonth; // null = current month
+  static int outlookLength =
+      1; // 0 = 3 months, 1 = 6 months, 2 = 12 months, 3 = custom
+  static DateTime? outlookCustomEndMonth;
+  static final Set<String> outlookExpandedSections = <String>{};
+
   // Actuals dashboard insight window.
   static int insightWindow = 0; // 0 month, 1 14 days, 2 30 days
+
+  // Actuals dashboard: Net by month number of months (3, 6, or 12).
+  static int netByMonthLength = 6;
 
   // Tools tab.
   static int toolsTab = 0;

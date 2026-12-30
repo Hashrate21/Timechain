@@ -157,7 +157,7 @@ The projection timeline is **account-agnostic** on purpose: “will we make it t
 
 | Kind | Example | Meaning |
 |------|---------|---------|
-| **App version** | `0.2.11` / `0.2.x` | User-facing, GitHub release tags |
+| **App version** | `0.2.12` / `0.2.x` | User-facing, GitHub release tags |
 | **Build number** | `+N` in `pubspec.yaml` | Monotonic package build; does not reset |
 | **DB schema** | e.g. `18` | Internal migrations only (includes `is_savings` on categories) |
 

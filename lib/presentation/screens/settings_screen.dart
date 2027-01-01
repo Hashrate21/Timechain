@@ -13,7 +13,9 @@ import '../../data/database/database_helper.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
+import '../providers/settings_provider.dart';
 import '../widgets/paste_transactions_dialog.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/constants/theme_unlock.dart'; // path to your free/codes/helpers file
 
 // import '../../data/database/theme_unlocks.dart';
@@ -27,11 +29,13 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _descriptionSearchController = TextEditingController();
+  final FocusNode _descriptionSearchFocusNode = FocusNode();
   String _descriptionSearch = '';
 
   @override
   void dispose() {
     _descriptionSearchController.dispose();
+    _descriptionSearchFocusNode.dispose();
     super.dispose();
   }
 
@@ -186,6 +190,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final budgetName = BudgetPaths.displayName(
       activePath ?? DatabaseHelper.instance.currentPath ?? 'Default',
     );
+
+    ref.listen<int>(searchFocusRequestProvider, (_, _) {
+      _descriptionSearchFocusNode.requestFocus();
+      _descriptionSearchController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _descriptionSearchController.text.length,
+      );
+      final ctx = _descriptionSearchFocusNode.context;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 200),
+          alignment: 0.2,
+        );
+      }
+    });
 
     return settingsAsync.when(
       data: (settings) {
@@ -550,6 +570,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                                 child: TextField(
                                   controller: _descriptionSearchController,
+                                  focusNode: _descriptionSearchFocusNode,
                                   decoration: InputDecoration(
                                     hintText: 'Search descriptions',
                                     prefixIcon: const Icon(
@@ -697,7 +718,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
               Center(
                 child: Text(
-                  'Timechain  •  v1',
+                  'Timechain  •  v$kAppVersion',
                   style: TextStyle(fontSize: 13, color: colors.textSecondary),
                 ),
               ),
@@ -1236,14 +1257,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _changeMode(AppSettings current, AppMode newMode) async {
-    await _save(
-      current.copyWith(
-        appMode: newMode,
-        useProjectionAsDefaultTarget: newMode == AppMode.actuals
-            ? false
-            : current.useProjectionAsDefaultTarget,
-      ),
-    );
+    await changeAppMode(ref, current, newMode);
   }
 
   Future<void> _updateTheme(AppSettings current, bool isDark) async {

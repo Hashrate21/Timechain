@@ -7,6 +7,13 @@
 class SessionViewState {
   SessionViewState._();
 
+  // Shared focus month across Analytics, Categories, Outlook, Transactions
+  // (By month), and the projection budget side rail. Defaults to current month.
+  static DateTime focusMonth = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+  );
+
   // Analytics: which tab (index of AnalyticsTab).
   static int analyticsTab = 0;
 
@@ -21,6 +28,10 @@ class SessionViewState {
   static String? detailRightCatId;
   static String? detailLeftSelected;
   static String? detailRightSelected;
+  // Categories the user picked in Spending detail. Null = automatic default.
+  // Kept across months until the app closes.
+  static String? detailUserLeftCatId;
+  static String? detailUserRightCatId;
 
   // Analytics > Activity: Net transfer history account.
   static String? transferHistId;
@@ -31,6 +42,16 @@ class SessionViewState {
 
   // Analytics > Activity: Category budget history. Null until the user picks.
   static Set<String>? historySelectedIds;
+
+  // Analytics > Activity: Description history.
+  // Null until the user picks (starts on Spending detail's left category).
+  // '__all__' means All categories.
+  static String? descriptionHistoryCatId;
+  static int descriptionHistoryLength = 6; // 3, 6, or 12
+  static bool descriptionHistoryShowAll = false;
+  // 'total', 'description', or 'month:<year>-<month>'.
+  static String descriptionHistorySort = 'total';
+  static bool descriptionHistorySortAscending = false;
 
   // Analytics > Budget.
   static int budgetView = 0; // index of CategoryView
@@ -50,7 +71,6 @@ class SessionViewState {
   static int? transactionsTypeFilter; // index of TransactionType
   static bool transactionsSavingsFilter = false;
   static bool transactionsByMonth = false;
-  static DateTime? transactionsMonth; // null = current month
 
   // Plan (projected list).
   static String planSearch = '';
@@ -66,11 +86,27 @@ class SessionViewState {
   static String? projectionCategoryId;
 
   // Outlook.
-  static DateTime? outlookStartMonth; // null = current month
   static int outlookLength =
       1; // 0 = 3 months, 1 = 6 months, 2 = 12 months, 3 = custom
   static DateTime? outlookCustomEndMonth;
   static final Set<String> outlookExpandedSections = <String>{};
+
+  // Dashboards tab in every mode: 0 Projection, 1 Actuals, 2 Month.
+  static int combinedDashboardTab = 0;
+
+  // Month dashboard: expanded category rows, by category id.
+  static final Set<String> monthDashboardExpandedIds = <String>{};
+
+  // Calendar: 0 Grid, 1 Agenda.
+  static int calendarView = 0;
+
+  // Calendar: selected day for the session. Null when cleared or unset.
+  static DateTime? calendarSelectedDay;
+  static bool calendarHasSelection = false;
+
+  // Calendar Agenda: collapsed weeks, keyed by displayed month (yyyy-MM).
+  static final Map<String, Set<String>> calendarCollapsedWeeks =
+      <String, Set<String>>{};
 
   // Actuals dashboard insight window.
   static int insightWindow = 0; // 0 month, 1 14 days, 2 30 days

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/constants/theme_unlock.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/database/theme_unlocks.dart';
@@ -20,6 +21,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
   late final _searchController = TextEditingController(
     text: SessionViewState.helpSearch,
   );
+  final FocusNode _searchFocusNode = FocusNode();
   late String _query = SessionViewState.helpSearch.trim().toLowerCase();
   late final TabController _tabs;
 
@@ -41,6 +43,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
     SessionViewState.helpTab = _tabs.index;
     _tabs.dispose();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -87,6 +90,13 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(searchFocusRequestProvider, (_, _) {
+      _searchFocusNode.requestFocus();
+      _searchController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _searchController.text.length,
+      );
+    });
     final colors = AppColors.of(context);
 
     final guideSections = <_GuideSection>[
@@ -94,6 +104,26 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
         'Combined shows projection and actuals together.',
         'Projection Only is for planning.',
         'Actuals Only tracks real spending and accounts.',
+        'You can switch modes by clicking the badge under the Timechain logo, or in Settings.',
+        'Use the Add button at the bottom of the sidebar, or press Ctrl+N (⌘N on Mac) to add from any screen. Press Ctrl+Shift+N (⌘Shift+N) to add a planned item in Projection or Combined mode, and Ctrl+F (⌘F) to jump straight to search.',
+      ]),
+      _GuideSection('Month dashboard', [
+        'Dashboards has a Month tab in every mode.',
+        'It shows one month at a time: income, expenses, savings and net, plus what\'s left in each category.',
+        'Use the month arrows under the header to move around. They change the month on the other screens too.',
+        'Combined shows budget, plan and actual spending together. Past and current months compare what you spent with your budget, and a future month shows the plan.',
+        'Projection Only shows your plan against your budget. Click a category to see its planned items and whether each one is paid, skipped, coming or overdue.',
+        'Actuals Only shows what you actually spent and saved against the budgets you set. Click a category to see its transactions.',
+        'In Combined mode, clicking a category shows both its planned items and its transactions.',
+        'Still Coming, in Combined and Projection Only, lists planned items you haven\'t marked Paid or Skipped yet. If the date has already passed, the item is marked Overdue.',
+      ]),
+      _GuideSection('Calendar', [
+        'Calendar sits under Dashboards in every mode and uses the shared month picker.',
+        'Switch between Grid (a Sunday–Saturday month view) and Agenda (a compact list grouped by week with a mini month picker).',
+        'Combined shows both planned items and actual transactions. Projection Only shows planned items, and Actuals Only shows transactions.',
+        'Click any day to open the day panel with its income, expenses, net and full list of items.',
+        'Totals add up your actual transactions on the day they happened, plus planned items for today or later that you haven\'t marked Paid or Skipped.',
+        'In Combined and Projection Only, you can mark planned items Paid or Skipped (or Undo) right from the day panel, and the change updates Projection, Schedule and the Month dashboard.',
       ]),
       _GuideSection('Budget files', [
         'Each budget is a .db file on your computer.',
@@ -196,10 +226,15 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
         'Notes = any additional info you want to include',
       ]),
       _GuideSection('Analytics', [
-        'Budget — Category budget breakdown. Budget performance - marked paid or spent vs budget (depends on your App Mode). Unbudgeted spend listed under the Total (not inside the Total bar). Projection mix. ',
-        'Activity — spending mix, description detail (tap a slice to see the transactions), transfer overview, 6-month category trends as Line / Stack / Table.',
-        'Comparison — projected vs actual vs target for the selected month, plus a Total row. Zero actuals show as —.',
+        'Budget — Budgets by Category shows your budget breakdown. Budget Performance shows marked paid or spent vs budget (depends on your App Mode). Unbudgeted spend is listed under the Total (not inside the Total bar).',
+        'Category Budget History, on the Budget tab, compares spending with budget for each category over the 6 months up to the month you\'ve picked. It shows in Actuals and Combined mode. Near the top of this card, you can see the exact range, like 2026-07 – 2026-12.',
+        'Monthly Budget History, on the Budget tab, shows spending against budget for the 6 months up to the month you\'ve picked. Use Budgeted only or Include savings to choose what it counts.',
+        'Projected Expense Mix shows how your plan splits into Fixed, Variable, and Savings. It shows in Projection and Combined mode.',
+        'Activity — Actual Spending by Category, Spending Detail (click a description to see its transactions), Description History, Category Trends over 6 months as Line / Stack / Table, Net Transfers, and Net Transfer History.',
+        'Comparison — shows in Combined mode. Projected vs Actual vs Budget compares the selected month by category, plus a Total row. Zero actuals show as —. Projected vs Actual shows expense totals by month for the 6 months up to the month you\'ve picked.',
         'Budget Performance Total bar color can be customized via the ⋯ menu.',
+        'Description History, on Analytics → Activity, shows spending by description month by month for one category or all categories, over the 3, 6 or 12 months up to the month you\'ve picked. The line under its title shows which months those are. Click a column header to sort by it. The bottom row shows the monthly totals.',
+        'Use the Cards button at the top of each Analytics tab to show, hide, or drag cards to reorder them. Your choices stay saved after you close the app.',
       ]),
       _GuideSection('Categories', [
         'See spent or projected amounts against each category for the selected month.',
@@ -211,6 +246,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
         'Change theme and color scheme.',
         'Change app mode, defaults, and display options.',
         'Import and export your data.',
+        'Descriptions: search the descriptions you have used, then rename them or merge one into another. Merging updates your older transactions too.',
       ]),
       _GuideSection('Savings (projected)', [
         'Savings is a category kind, not a separate sidebar tab.',
@@ -218,7 +254,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
         'It still leaves the projection pile on that date.',
         'It is planned cash you keep — not living-cost spend.',
         'Analytics spending, Budget Performance Total, and spend charts exclude savings.',
-        'Projected expense mix shows Fixed / Variable / Savings as three slices.',
+        'Projected Expense Mix shows Fixed / Variable / Savings as parts of one bar.',
         'Use a Savings category funding target if you want to budget "pay myself \$X". '
             'The safety buffer is for an undated cushion; a savings series is for a dated transfer out of the pile.',
       ]),
@@ -322,6 +358,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
           padding: const EdgeInsets.fromLTRB(32, 12, 32, 8),
           child: TextField(
             controller: _searchController,
+            focusNode: _searchFocusNode,
             onChanged: (v) {
               SessionViewState.helpSearch = v;
               setState(() => _query = v.trim().toLowerCase());
@@ -421,7 +458,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
                         'Privacy',
                         'App structure',
                         'Timechainrecords@protonmail.com',
-                        'Version 0.2.12',
+                        'Version $kAppVersion',
                       ]))
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
@@ -469,7 +506,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen>
                     GestureDetector(
                       onLongPress: _onVersionLongPress,
                       child: Text(
-                        'Version 0.2.12',
+                        'Version $kAppVersion',
                         style: TextStyle(
                           fontSize: 13,
                           color: colors.textSecondary,

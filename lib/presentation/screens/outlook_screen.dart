@@ -11,6 +11,7 @@ import '../../domain/entities/projected_transaction.dart';
 import '../analytics/analytics_shared.dart';
 import '../providers/app_providers.dart';
 import '../session_view_state.dart';
+import '../widgets/month_picker.dart';
 
 const _monthShort = [
   'Jan',
@@ -48,8 +49,10 @@ DateTime _monthFromIndex(int i) => DateTime(i ~/ 12, (i % 12) + 1);
 String _monthLabel(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
-String _shortLabel(DateTime d) =>
-    "${_monthShort[d.month - 1]} '${(d.year % 100).toString().padLeft(2, '0')}";
+String _shortLabel(DateTime d, List<_MonthOutlook> months) =>
+    months.first.month.year != months.last.month.year && d.month == 1
+        ? "Jan '${(d.year % 100).toString().padLeft(2, '0')}"
+        : _monthShort[d.month - 1];
 
 class _MonthOutlook {
   final DateTime month;
@@ -107,17 +110,21 @@ class _OutlookScreenState extends ConsumerState<OutlookScreen> {
                   decimals: 0,
                 );
 
-                final now = DateTime.now();
-                final start =
-                    SessionViewState.outlookStartMonth ??
-                    DateTime(now.year, now.month);
+                final start = ref.watch(focusMonthProvider);
                 final startIdx = _monthIndex(start);
                 final lengthChoice = SessionViewState.outlookLength;
 
                 int count;
                 if (lengthChoice == _lengthCustom) {
                   final end = SessionViewState.outlookCustomEndMonth;
-                  final endIdx = end == null ? startIdx + 5 : _monthIndex(end);
+                  final endIdx = end == null
+                      ? startIdx + 5
+                      : _monthIndex(end).clamp(startIdx, startIdx + _maxMonths - 1);
+                  if (end != null && endIdx != _monthIndex(end)) {
+                    SessionViewState.outlookCustomEndMonth = _monthFromIndex(
+                      endIdx,
+                    );
+                  }
                   count = (endIdx - startIdx + 1).clamp(1, _maxMonths);
                 } else {
                   count = switch (lengthChoice) {
@@ -214,6 +221,7 @@ class _OutlookScreenState extends ConsumerState<OutlookScreen> {
                         count: count,
                         lengthChoice: lengthChoice,
                         endMonth: last,
+                        onStartChanged: (m) => setFocusMonth(ref, m),
                         onChanged: () => setState(() {}),
                       ),
                       const SizedBox(height: 16),
@@ -224,7 +232,7 @@ class _OutlookScreenState extends ConsumerState<OutlookScreen> {
                         net: totalNet,
                         money0: money0,
                         periodLabel:
-                            '${_shortLabel(rangeStart)} – ${_shortLabel(last)}',
+                            '${_monthLabel(rangeStart)} – ${_monthLabel(last)}',
                       ),
                       const SizedBox(height: 16),
                       AnalyticsCard(
@@ -291,6 +299,7 @@ class _OutlookControls extends StatelessWidget {
   final int count;
   final int lengthChoice;
   final DateTime endMonth;
+  final ValueChanged<DateTime> onStartChanged;
   final VoidCallback onChanged;
 
   const _OutlookControls({
@@ -298,12 +307,12 @@ class _OutlookControls extends StatelessWidget {
     required this.count,
     required this.lengthChoice,
     required this.endMonth,
+    required this.onStartChanged,
     required this.onChanged,
   });
 
   void _setStart(DateTime next) {
     final nextStart = DateTime(next.year, next.month);
-    SessionViewState.outlookStartMonth = nextStart;
     // Keep a custom end on or after the new start, and within 12 months.
     final end = SessionViewState.outlookCustomEndMonth;
     if (end != null) {
@@ -311,7 +320,7 @@ class _OutlookControls extends StatelessWidget {
       final e = _monthIndex(end).clamp(s, s + _maxMonths - 1);
       SessionViewState.outlookCustomEndMonth = _monthFromIndex(e);
     }
-    onChanged();
+    onStartChanged(nextStart);
   }
 
   void _setEnd(DateTime next) {
@@ -343,24 +352,7 @@ class _OutlookControls extends StatelessWidget {
       runSpacing: 8,
       children: [
         label('Start'),
-        IconButton(
-          tooltip: 'Previous month',
-          onPressed: () => _setStart(DateTime(start.year, start.month - 1)),
-          icon: const Icon(Icons.chevron_left_rounded),
-        ),
-        SizedBox(
-          width: 72,
-          child: Text(
-            _monthLabel(start),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Next month',
-          onPressed: () => _setStart(DateTime(start.year, start.month + 1)),
-          icon: const Icon(Icons.chevron_right_rounded),
-        ),
+        MonthPicker(month: start, onChanged: _setStart),
         const SizedBox(width: 16),
         label('Length'),
         _LengthToggle(
@@ -378,27 +370,13 @@ class _OutlookControls extends StatelessWidget {
         if (custom) ...[
           const SizedBox(width: 16),
           label('End'),
-          IconButton(
-            tooltip: 'Earlier end month',
-            onPressed: endIdx > startIdx
-                ? () => _setEnd(DateTime(endMonth.year, endMonth.month - 1))
-                : null,
-            icon: const Icon(Icons.chevron_left_rounded),
-          ),
-          SizedBox(
-            width: 72,
-            child: Text(
-              _monthLabel(endMonth),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Later end month (up to 12 months)',
-            onPressed: endIdx < startIdx + _maxMonths - 1
-                ? () => _setEnd(DateTime(endMonth.year, endMonth.month + 1))
-                : null,
-            icon: const Icon(Icons.chevron_right_rounded),
+          MonthPicker(
+            month: endMonth,
+            canBack: endIdx > startIdx,
+            canForward: endIdx < startIdx + _maxMonths - 1,
+            prevTooltip: 'Earlier end month',
+            nextTooltip: 'Later end month (up to 12 months)',
+            onChanged: _setEnd,
           ),
           Text(
             '$count ${count == 1 ? 'month' : 'months'}',
@@ -877,7 +855,7 @@ class _OutlookTable extends StatelessWidget {
               const SizedBox(width: labelWidth),
               for (final m in months)
                 cell(
-                  _shortLabel(m.month),
+                  _shortLabel(m.month, months),
                   color: colors.textSecondary,
                   weight: FontWeight.w600,
                   size: 12,
@@ -1248,7 +1226,7 @@ class _OutlookCategoryCardState extends State<_OutlookCategoryCard> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
                         child: Text(
-                          _shortLabel(m.month),
+                          _shortLabel(m.month, months),
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

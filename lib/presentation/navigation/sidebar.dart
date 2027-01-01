@@ -1,20 +1,25 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../domain/entities/app_settings.dart';
+import '../providers/app_providers.dart';
 import '../providers/settings_provider.dart';
 
 class Sidebar extends ConsumerWidget {
   final int selectedIndex;
   final ValueChanged<int> onItemSelected;
   final VoidCallback onHelpTap;
+  final VoidCallback onAddTap;
 
   const Sidebar({
     super.key,
     required this.selectedIndex,
     required this.onItemSelected,
     required this.onHelpTap,
+    required this.onAddTap,
   });
 
   @override
@@ -34,10 +39,12 @@ class Sidebar extends ConsumerWidget {
           section: 'Overview',
         ),
       );
+      items.add(_NavItemData(Icons.calendar_month_rounded, 'Calendar', 60));
       items.add(_NavItemData(Icons.insights_rounded, 'Analytics', 80));
       items.add(_NavItemData(Icons.category_rounded, 'Categories', 90));
     } else {
-      items.add(_NavItemData(Icons.dashboard_rounded, 'Dashboard', 0));
+      items.add(_NavItemData(Icons.dashboard_rounded, 'Dashboards', 0));
+      items.add(_NavItemData(Icons.calendar_month_rounded, 'Calendar', 60));
     }
 
     if (appMode == AppMode.projection || combined) {
@@ -108,26 +115,9 @@ class Sidebar extends ConsumerWidget {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                appMode.name.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.primary,
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: _ModeSwitchBadge(),
           ),
           const SizedBox(height: 8),
           Expanded(
@@ -154,6 +144,35 @@ class Sidebar extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
             child: Column(
               children: [
+                Tooltip(
+                  message:
+                      '${appMode == AppMode.projection ? 'Add planned item' : 'Add transaction'} (${Platform.isMacOS ? '⌘N' : 'Ctrl+N'})',
+                  waitDuration: const Duration(milliseconds: 400),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: onAddTap,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(
+                        appMode == AppMode.projection
+                            ? 'Add planned item'
+                            : 'Add transaction',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: colors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Divider(height: 1, color: colors.border),
                 const SizedBox(height: 12),
                 Row(
@@ -190,6 +209,158 @@ class Sidebar extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ModeSwitchBadge extends ConsumerStatefulWidget {
+  const _ModeSwitchBadge();
+
+  @override
+  ConsumerState<_ModeSwitchBadge> createState() => _ModeSwitchBadgeState();
+}
+
+class _ModeSwitchBadgeState extends ConsumerState<_ModeSwitchBadge> {
+  bool _hovered = false;
+
+  static const _options = [
+    (AppMode.combined, 'Combined', 'Projection + Actuals together'),
+    (AppMode.projection, 'Projection Only', 'Forward-looking budget planning'),
+    (AppMode.actuals, 'Actuals Only', 'Track real spending & accounts'),
+  ];
+
+  Future<void> _openMenu() async {
+    final colors = AppColors.of(context);
+    final current = ref.read(appModeProvider);
+    final box = context.findRenderObject()! as RenderBox;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final topLeft = box.localToGlobal(
+      Offset(0, box.size.height + 4),
+      ancestor: overlay,
+    );
+
+    final picked = await showMenu<AppMode>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(topLeft.dx, topLeft.dy, box.size.width, 0),
+        Offset.zero & overlay.size,
+      ),
+      constraints: const BoxConstraints(minWidth: 240, maxWidth: 270),
+      color: colors.surfaceElevated,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: colors.border),
+      ),
+      items: [
+        for (final option in _options)
+          PopupMenuItem<AppMode>(
+            value: option.$1,
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        option.$2,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: option.$1 == current
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        option.$3,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 18,
+                  child: option.$1 == current
+                      ? Icon(Icons.check_rounded, size: 18, color: colors.primary)
+                      : null,
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+
+    if (picked == null || !mounted) return;
+    final settings = ref.read(settingsProvider).valueOrNull;
+    if (settings == null || settings.appMode == picked) return;
+    await changeAppMode(ref, settings, picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final appMode = ref.watch(appModeProvider);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: _openMenu,
+            borderRadius: BorderRadius.circular(8),
+            hoverColor: Colors.transparent,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: colors.primary.withValues(alpha: _hovered ? 0.22 : 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Text(
+                    appMode.name.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: colors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

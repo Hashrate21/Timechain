@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,16 +9,20 @@ import 'core/layout/breakpoints.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_colors.dart';
 import 'domain/entities/app_settings.dart';
+import 'domain/entities/projected_transaction.dart';
 import 'presentation/navigation/sidebar.dart';
 import 'presentation/providers/app_providers.dart';
 import 'presentation/providers/settings_provider.dart';
+import 'presentation/session_view_state.dart';
 import 'presentation/screens/accounts_screen.dart';
 import 'presentation/screens/actual_transactions_screen.dart';
 import 'presentation/screens/actuals_dashboard_screen.dart';
 import 'presentation/screens/analytics_screen.dart';
+import 'presentation/screens/calendar_screen.dart';
 import 'presentation/screens/categories_screen.dart';
 import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/help_screen.dart';
+import 'presentation/screens/month_dashboard_screen.dart';
 import 'presentation/screens/outlook_screen.dart';
 import 'presentation/screens/projected_list_screen.dart';
 import 'presentation/screens/projection_screen.dart';
@@ -30,6 +35,8 @@ import 'presentation/widgets/dashboard_projection_side_panel.dart';
 import 'presentation/widgets/dashboard_actuals_side_panel.dart';
 import 'presentation/widgets/transactions_side_panel.dart';
 import 'presentation/widgets/projected_series_side_panel.dart';
+import 'presentation/widgets/add_actual_transaction_dialog.dart';
+import 'presentation/widgets/add_projected_dialog.dart';
 import 'core/constants/theme_unlock.dart';
 
 void main() async {
@@ -107,28 +114,163 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _selectedIndex = 0;
-  bool _showProjectionDashboard = true;
+  // Combined Dashboards tab: 0 Projection, 1 Actuals, 2 Month.
+  // Kept for the session only, like the other view choices.
+  int _dashboardTab = SessionViewState.combinedDashboardTab;
+  int _calendarView = SessionViewState.calendarView;
   bool _showHelp = false;
+  AppMode? _screenMode;
+
+  // HomeShell's own route is below every dialog, popup menu and dropdown route.
+  bool get _hasBlockingOverlay => ModalRoute.of(context)?.isCurrent != true;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleShortcut);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleShortcut);
+    super.dispose();
+  }
+
+  // Global so the shortcuts work even when focus leaves the shell's subtree,
+  // for example after clicking outside a focused search field.
+  bool _handleShortcut(KeyEvent event) {
+    if (!mounted || !context.mounted || event is! KeyDownEvent) return false;
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.keyN && key != LogicalKeyboardKey.keyF) {
+      return false;
+    }
+
+    final keyboard = HardwareKeyboard.instance;
+    final isMac = Platform.isMacOS;
+    bool matches(LogicalKeyboardKey trigger, {bool shift = false}) {
+      return SingleActivator(
+        trigger,
+        control: !isMac,
+        meta: isMac,
+        shift: shift,
+      ).accepts(event, keyboard);
+    }
+
+    final isSearch = matches(LogicalKeyboardKey.keyF);
+    final isAdd = matches(LogicalKeyboardKey.keyN);
+    final isAddPlanned = matches(LogicalKeyboardKey.keyN, shift: true);
+    if (!isSearch && !isAdd && !isAddPlanned) return false;
+    if (_hasBlockingOverlay) return false;
+
+    final mode = ref.read(appModeProvider);
+    if (isSearch) {
+      _triggerSearch(mode);
+      return true;
+    }
+    if (isAdd) {
+      _openPrimaryAdd(mode);
+      return true;
+    }
+    if (mode != AppMode.actuals) {
+      _openAddPlanned();
+      return true;
+    }
+    return false;
+  }
+
+  void _openAddActual() {
+    if (_hasBlockingOverlay) return;
+    showDialog(
+      context: context,
+      builder: (context) => const AddActualTransactionDialog(),
+    );
+  }
+
+  void _openAddPlanned() {
+    if (_hasBlockingOverlay) return;
+    showDialog(
+      context: context,
+      builder: (context) =>
+          const AddProjectedDialog(type: TransactionType.expense),
+    );
+  }
+
+  void _openPrimaryAdd(AppMode mode) {
+    if (mode == AppMode.projection) {
+      _openAddPlanned();
+    } else {
+      _openAddActual();
+    }
+  }
+
+  void _triggerSearch(AppMode mode) {
+    if (_hasBlockingOverlay) return;
+    final eff = _effectiveIndex(mode, _selectedIndex);
+    final hasSearchHere =
+        _showHelp ||
+        eff == 99 ||
+        (mode == AppMode.actuals && eff == 1) ||
+        (mode == AppMode.combined && eff == 4) ||
+        (mode != AppMode.actuals && (eff == 1 || eff == 2));
+
+    if (hasSearchHere) {
+      ref.read(searchFocusRequestProvider.notifier).state++;
+      return;
+    }
+
+    setState(() {
+      _showHelp = false;
+      _selectedIndex = mode == AppMode.combined ? 4 : 1;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _hasBlockingOverlay) return;
+      ref.read(searchFocusRequestProvider.notifier).state++;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final appMode = ref.watch(appModeProvider);
+    final loadedMode = ref.watch(settingsProvider).valueOrNull?.appMode;
+    if (loadedMode != null) {
+      final previous = _screenMode;
+      if (previous != null && previous != loadedMode) {
+        _selectedIndex = _indexForNewMode(previous, loadedMode, _selectedIndex);
+      }
+      if (previous != loadedMode) {
+        // Keep Month and shared tabs; otherwise use the new mode's main dashboard.
+        if (loadedMode == AppMode.projection &&
+            _dashboardTab != 0 &&
+            _dashboardTab != 2) {
+          _dashboardTab = 0;
+        } else if (loadedMode == AppMode.actuals &&
+            _dashboardTab != 1 &&
+            _dashboardTab != 2) {
+          _dashboardTab = 1;
+        }
+        SessionViewState.combinedDashboardTab = _dashboardTab;
+      }
+      _screenMode = loadedMode;
+    }
 
-    return Scaffold(
-      body: Row(
-        children: [
-          Sidebar(
-            selectedIndex: _showHelp ? -1 : _selectedIndex,
-            onItemSelected: (index) {
-              setState(() {
-                _showHelp = false;
-                _selectedIndex = index;
-              });
-            },
-            onHelpTap: () {
-              setState(() => _showHelp = true);
-            },
-          ),
+    return Focus(
+        autofocus: true,
+        child: Scaffold(
+          body: Row(
+            children: [
+              Sidebar(
+                selectedIndex: _showHelp ? -1 : _selectedIndex,
+                onItemSelected: (index) {
+                  setState(() {
+                    _showHelp = false;
+                    _selectedIndex = index;
+                  });
+                },
+                onHelpTap: () {
+                  setState(() => _showHelp = true);
+                },
+                onAddTap: () => _openPrimaryAdd(appMode),
+              ),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -153,14 +295,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     wide;
                 final showDashboardProjectionSide =
                     onDashboard &&
-                    (appMode == AppMode.projection ||
-                        (appMode == AppMode.combined &&
-                            _showProjectionDashboard));
+                    ((appMode == AppMode.projection && _dashboardTab != 2) ||
+                        (appMode == AppMode.combined && _dashboardTab == 0));
                 final showDashboardActualsSide =
                     onDashboard &&
-                    (appMode == AppMode.actuals ||
-                        (appMode == AppMode.combined &&
-                            !_showProjectionDashboard));
+                    ((appMode == AppMode.actuals && _dashboardTab != 2) ||
+                        (appMode == AppMode.combined && _dashboardTab == 1));
                 final showTransactionsSide =
                     !_showHelp &&
                     wide &&
@@ -225,14 +365,31 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                                   ),
                                 ),
                                 if (!_showHelp &&
-                                    appMode == AppMode.combined &&
-                                    _selectedIndex == 0) ...[
+                                    _effectiveIndex(appMode, _selectedIndex) ==
+                                        0) ...[
                                   const SizedBox(width: 24),
                                   _DashboardToggle(
-                                    showProjection: _showProjectionDashboard,
+                                    mode: appMode,
+                                    selected: _dashboardTab,
                                     onChanged: (value) {
                                       setState(() {
-                                        _showProjectionDashboard = value;
+                                        _dashboardTab = value;
+                                        SessionViewState.combinedDashboardTab =
+                                            value;
+                                      });
+                                    },
+                                  ),
+                                ],
+                                if (!_showHelp &&
+                                    _effectiveIndex(appMode, _selectedIndex) ==
+                                        60) ...[
+                                  const SizedBox(width: 24),
+                                  _CalendarToggle(
+                                    selected: _calendarView,
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _calendarView = value;
+                                        SessionViewState.calendarView = value;
                                       });
                                     },
                                   ),
@@ -277,7 +434,39 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
         ],
       ),
+        ),
     );
+  }
+
+  /// Keeps the same screen when the new mode has it; otherwise Dashboard.
+  int _indexForNewMode(AppMode from, AppMode to, int index) {
+    if (index == 0 ||
+        index == 60 ||
+        index == 70 ||
+        index == 80 ||
+        index == 90 ||
+        index == 99) {
+      return index;
+    }
+
+    if (from != AppMode.actuals &&
+        (index == 1 || index == 2 || index == 3 || index == 6)) {
+      // Schedule, Projection and Outlook
+      return to != AppMode.actuals ? index : 0;
+    }
+
+    final isTransactions =
+        (from == AppMode.actuals && index == 1) ||
+        (from == AppMode.combined && index == 4);
+    final isAccounts =
+        (from == AppMode.actuals && index == 2) ||
+        (from == AppMode.combined && index == 5);
+    if (isTransactions || isAccounts) {
+      if (to == AppMode.actuals) return isTransactions ? 1 : 2;
+      if (to == AppMode.combined) return isTransactions ? 4 : 5;
+      return 0;
+    }
+    return 0;
   }
 
   /// Outlook (6) only exists in Projection and Combined modes.
@@ -288,8 +477,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   String _getTitle(AppMode mode, int index) {
     if (index == 0) {
-      if (mode == AppMode.combined) return 'Dashboards';
-      return 'Dashboard';
+      return 'Dashboards';
     }
 
     if (mode == AppMode.projection || mode == AppMode.combined) {
@@ -321,6 +509,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           return 'Accounts';
       }
     }
+    if (index == 60) return 'Calendar';
     if (index == 80) return 'Analytics';
     if (index == 90) return 'Categories';
     if (index == 70) return 'Tools';
@@ -332,13 +521,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget _buildContent(AppMode mode, int index) {
     if (index == 0) {
       if (mode == AppMode.combined) {
-        return _showProjectionDashboard
-            ? const DashboardScreen()
-            : const ActualsDashboardScreen();
+        return switch (_dashboardTab) {
+          1 => const ActualsDashboardScreen(),
+          2 => const MonthDashboardScreen(),
+          _ => const DashboardScreen(),
+        };
       }
-      if (mode == AppMode.projection) return const DashboardScreen();
+      if (mode == AppMode.projection) {
+        return _dashboardTab == 2
+            ? const MonthDashboardScreen()
+            : const DashboardScreen();
+      }
       if (mode == AppMode.actuals) {
-        return const ActualsDashboardScreen();
+        return _dashboardTab == 2
+            ? const MonthDashboardScreen()
+            : const ActualsDashboardScreen();
       }
     }
 
@@ -372,6 +569,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       }
     }
 
+    if (index == 60) return CalendarScreen(agendaView: _calendarView == 1);
     if (index == 80) return const AnalyticsScreen();
     if (index == 90) return const CategoriesScreen();
     if (index == 70) return const ToolsScreen();
@@ -382,11 +580,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 }
 
 class _DashboardToggle extends StatelessWidget {
-  final bool showProjection;
-  final ValueChanged<bool> onChanged;
+  final AppMode mode;
+  final int selected;
+  final ValueChanged<int> onChanged;
 
   const _DashboardToggle({
-    required this.showProjection,
+    required this.mode,
+    required this.selected,
     required this.onChanged,
   });
 
@@ -404,15 +604,58 @@ class _DashboardToggle extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (mode != AppMode.actuals)
+            _ToggleButton(
+              label: 'Projection',
+              selected: selected == 0,
+              onTap: () => onChanged(0),
+            ),
+          if (mode != AppMode.projection)
+            _ToggleButton(
+              label: 'Actuals',
+              selected: selected == 1,
+              onTap: () => onChanged(1),
+            ),
           _ToggleButton(
-            label: 'Projection',
-            selected: showProjection,
-            onTap: () => onChanged(true),
+            label: 'Month',
+            selected: selected == 2,
+            onTap: () => onChanged(2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarToggle extends StatelessWidget {
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  const _CalendarToggle({required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ToggleButton(
+            label: 'Grid',
+            selected: selected == 0,
+            onTap: () => onChanged(0),
           ),
           _ToggleButton(
-            label: 'Actuals',
-            selected: !showProjection,
-            onTap: () => onChanged(false),
+            label: 'Agenda',
+            selected: selected == 1,
+            onTap: () => onChanged(1),
           ),
         ],
       ),

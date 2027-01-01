@@ -6,6 +6,7 @@ import '../../core/utils/money_format.dart';
 import '../../domain/entities/actual_transaction.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/projected_transaction.dart';
+import '../analytics/analytics_shared.dart';
 import '../providers/app_providers.dart';
 import '../session_view_state.dart';
 import '../../core/utils/chart_tooltip.dart';
@@ -1251,7 +1252,11 @@ class _NetByMonthCard extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
                     child: Text(
-                      'Last ${months.length} months · income − expenses',
+                      months.isEmpty
+                          ? 'income − expenses'
+                          : '${analyticsMonthRange([
+                              for (final m in months) DateTime(m.year, m.month),
+                            ])} · income − expenses',
                       maxLines: 1,
                       style: TextStyle(
                         fontSize: 12,
@@ -1274,6 +1279,9 @@ class _NetByMonthCard extends StatelessWidget {
                     Expanded(
                       child: _NetMonthCell(
                         month: m,
+                        displayLabel: analyticsAxisMonths([
+                          for (final x in months) DateTime(x.year, x.month),
+                        ])[months.indexOf(m)],
                         peak: peak < 1 ? 1 : peak,
                         money: money,
                         money0: money0,
@@ -1345,6 +1353,7 @@ class _NetMonthLengthToggle extends StatelessWidget {
 
 class _NetMonthCell extends StatelessWidget {
   final _NetMonth month;
+  final String displayLabel;
   final double peak;
   final String Function(double) money;
   final String Function(double) money0;
@@ -1353,6 +1362,7 @@ class _NetMonthCell extends StatelessWidget {
 
   const _NetMonthCell({
     required this.month,
+    required this.displayLabel,
     required this.peak,
     required this.money,
     required this.money0,
@@ -1412,7 +1422,7 @@ class _NetMonthCell extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  month.label,
+                  displayLabel,
                   maxLines: 1,
                   style: TextStyle(fontSize: 11, color: colors.textSecondary),
                 ),
@@ -1432,7 +1442,7 @@ class _NetMonthCell extends StatelessWidget {
               ),
             ] else ...[
               Text(
-                month.label,
+                displayLabel,
                 style: TextStyle(fontSize: 12, color: colors.textSecondary),
               ),
               const SizedBox(height: 2),

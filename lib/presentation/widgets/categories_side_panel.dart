@@ -30,7 +30,7 @@ class CategoriesSidePanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
-    final month = ref.watch(analyticsMonthProvider);
+    final month = ref.watch(focusMonthProvider);
     final ym = '${month.year}-${month.month.toString().padLeft(2, '0')}';
     final monthLabel = '${_monthNames[month.month - 1]} ${month.year}';
     final categoriesAsync = ref.watch(categoriesProvider);

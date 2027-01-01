@@ -13,17 +13,24 @@ Desktop budgeting for **projections** and **actuals** — plan ahead, track spen
 
 - **Projection engine** — recurring income / expenses / savings, timeline, paid/skip, running balance, safe-to-spend, remaining unpaid flow  
 - **Schedule** — Plan list of projected series (Income / Expense / Savings), filters, ended series  
+- **Outlook** — month-by-month plan in Projection and Combined modes: 3 / 6 / 12 months or a custom period of up to 12 months; Income / Expenses / Savings / Net with a chart, table, Total column, and category breakdown  
 - **Actuals** — transactions, accounts, category spending, actual form templates (create / apply / edit / delete; never auto-post). Optional **notes** on transactions (description stays clean for filtering; note shows via icon + tooltip). **Copy** any transaction to open the add dialog pre-filled.  
+- **Transactions: All / By month** — switch between the normal register and **By month**, a compact one-month view with the date on every row; month totals follow your filters  
+- **Descriptions** — suggestions from past descriptions as you type; a matching description is saved with the existing spelling. **Settings → Descriptions** lets you search, rename, and merge descriptions, updating older transactions too  
 - **Transfers** — move money between accounts without counting as income or expense (tap Transfer to filter the register)  
 - **Savings** — category kind for “pay myself” outflows. Counts on the timeline and savings targets; excluded from living-cost spend, Budget Performance Total, and spend charts  
 - **External (untracked) accounts** — multiple named transfer counterparties outside this budget’s net worth (archive/restore; not on Accounts charts)  
 - **Fixed / Variable / Savings** — classify projected series; optional F/V badges and F/V/S mix (toggle F/V in Settings)  
-- **Categories** — monthly **Set** budgets or targets from projection; Sets **roll forward** into a new month (clear or re-copy from the previous month if you need to); ‹ › month (up to next month)  
-- **Analytics** — Budget / Activity / Comparison (targets, performance, 6-month trends as line / stack / table, spending detail rows, projected vs actual + totals, F/V/S mix, net transfers); optional Total bar color  
-- **Dashboards** — projection story (current → remaining → projected / safe-to-spend); actuals in/out plus **net by month**  
+- **Categories** — monthly **Set** budgets or targets from projection; Sets **roll forward** into a new month (clear or re-copy from the previous month if you need to); ‹ › month (up to next month); expand a category card to see the items behind its amount  
+- **Analytics** — Budget / Activity / Comparison (targets, performance, 6-month trends as line / stack / table, spending detail rows, projected vs actual + totals, F/V/S mix, net transfers); optional Total bar color; **Category Budget History** on Budget compares spending with budget over 6 months; **Description History** on Activity shows spending by description across months; show, hide and reorder cards with **Cards**  
+- **Dashboards** — projection story (current → remaining → projected / safe-to-spend); actuals in/out plus **net by month** (3 / 6 / 12 months; default 6)  
+- **Month dashboard** — Dashboards → Month in every mode: Income / Expenses / Savings / Net, expandable category table with bars, and a side column for what's still coming and biggest spending or planned items  
+- **Calendar** — sidebar screen in every mode; Sunday–Saturday **Grid** or **Agenda** with daily and weekly nets; click a day to see details and **Mark paid** / **Skip** / **Undo** planned items  
+- **Navigation and shortcuts** — switch modes from the sidebar mode menu; Add button or **Ctrl+N**, **Ctrl+Shift+N** for a planned item, **Ctrl+F** for search; shared month across screens  
 - **Tools** — debt repayment & savings/growth calculators (what-if only; remember last inputs per account; export schedule CSV)  
 - **Wide desktop layout** — readable main column; **side rails** on most screens when the window is wide  
-- **Modes** — Combined · Projection only · Actuals only  
+- **Remembered views** — filters and view choices stay as you switch screens and reset when the app restarts  
+- **Modes** — Combined · Projection only · Actuals only; switching back from Actuals only restores the previous "Use projection as default budget" setting  
 - **Combined nav** — Overview / Plan / Actuals groups; Guide · Tools · Settings as footer chips  
 - **Multi-budget files** — library folder, switch (including recent files), open a `.db` from anywhere, save as a copy  
 - **Import / export** — CSV and paste import for transactions; CSV export (transactions + projections + calculator schedules)  
@@ -118,7 +125,7 @@ Details are in the in-app **Guide**.
 - A **Set** is a budget for one category for **one calendar month**.  
 - Opening a month that has no Sets **copies** the latest earlier month that did. After that, the two months are independent.  
 - Categories header: **Clear Sets (use projection)** or **Re-copy previous month**.  
-- Categories, Analytics, and the projection budget rail share the same month. You can step **one month into the future**.  
+- The Month dashboard, Calendar, Categories, Analytics, Outlook, Transactions (By month), and the projection budget rail share the same month. You can step **one month into the future**.  
 - Projection From/To chips do **not** change that month. Actuals dashboard (and its rail) use their own this / last / custom range.
 
 ---
@@ -157,9 +164,9 @@ The projection timeline is **account-agnostic** on purpose: “will we make it t
 
 | Kind | Example | Meaning |
 |------|---------|---------|
-| **App version** | `0.2.12` / `0.2.x` | User-facing, GitHub release tags |
+| **App version** | `0.2.13` / `0.2.x` | User-facing, GitHub release tags |
 | **Build number** | `+N` in `pubspec.yaml` | Monotonic package build; does not reset |
-| **DB schema** | e.g. `18` | Internal migrations only (includes `is_savings` on categories) |
+| **DB schema** | `20` | Internal migrations only (includes `is_savings` on categories); unchanged in v0.2.13 |
 
 ---
 

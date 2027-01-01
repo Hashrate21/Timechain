@@ -22,6 +22,7 @@ import '../../data/repositories/actual_template_repository.dart';
 import '../../domain/entities/actual_template.dart';
 import '../../data/repositories/calculator_preset_repository.dart';
 import '../../data/database/theme_unlocks.dart';
+import '../session_view_state.dart';
 
 final activeBudgetPathProvider = StateProvider<String?>((ref) => null);
 
@@ -671,10 +672,21 @@ final skippedOccurrenceIdsProvider = FutureProvider<Set<String>>((ref) async {
   return repo.getSkippedIds();
 });
 
-final analyticsMonthProvider = StateProvider<DateTime>((ref) {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month);
+/// Incremented when Ctrl/Cmd+F asks the active screen to focus its search box.
+final searchFocusRequestProvider = StateProvider<int>((ref) => 0);
+
+/// Shared focus month for Analytics, Categories, Outlook, Transactions (By month),
+/// and the projection budget side rail. Synced with [SessionViewState.focusMonth].
+final focusMonthProvider = StateProvider<DateTime>((ref) {
+  return SessionViewState.focusMonth;
 });
+
+/// Updates the shared focus month across all screens.
+void setFocusMonth(WidgetRef ref, DateTime month) {
+  final normalized = DateTime(month.year, month.month);
+  SessionViewState.focusMonth = normalized;
+  ref.read(focusMonthProvider.notifier).state = normalized;
+}
 
 enum ActualsRangeMode { thisMonth, lastMonth, custom }
 

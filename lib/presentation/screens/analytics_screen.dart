@@ -14,6 +14,7 @@ import '../session_view_state.dart';
 import '../analytics/budget_tab.dart';
 import '../analytics/comparison_tab.dart';
 import '../providers/app_providers.dart';
+import '../widgets/month_picker.dart';
 import '../../domain/entities/actual_transaction.dart';
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
@@ -50,7 +51,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final analyticsMonth = ref.watch(analyticsMonthProvider);
+    final analyticsMonth = ref.watch(focusMonthProvider);
     final year = analyticsMonth.year;
     final month = analyticsMonth.month;
     final ym = '$year-${month.toString().padLeft(2, '0')}';
@@ -228,7 +229,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         } catch (_) {}
                         mixHistory.add(
                           FvMonth(
-                            label: monthDate.month.toString().padLeft(2, '0'),
+                            date: monthDate,
+                            label: analyticsMonthShort(monthDate.month),
                             fixed: f,
                             variable: v,
                             savings: s,
@@ -661,12 +663,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       // ── category trends ────────────────────────────
                       const trendMonths = 6;
                       final trendMonthLabels = <String>[];
+                      final trendDates = <DateTime>[];
                       final perCategoryMonthly = <String, List<double>>{};
                       for (int i = trendMonths - 1; i >= 0; i--) {
                         final monthDate = DateTime(year, month - i, 1);
-                        trendMonthLabels.add(
-                          monthDate.month.toString().padLeft(2, '0'),
-                        );
+                        trendDates.add(monthDate);
                         final monthIndex = trendMonths - 1 - i;
                         if (appMode == AppMode.projection) {
                           try {
@@ -764,15 +765,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
                       // ── category budget history (6 trend months) ─────
                       final historyMonthLabels = <String>[];
+                      final historyMonths = <DateTime>[];
                       final historySpent = <String, List<double>>{};
                       final historyBudget = <String, List<double?>>{};
                       if (appMode != AppMode.projection) {
                         for (int i = trendMonths - 1; i >= 0; i--) {
                           final monthDate = DateTime(year, month - i, 1);
                           final monthIndex = trendMonths - 1 - i;
-                          historyMonthLabels.add(
-                            _monthShort[monthDate.month - 1],
-                          );
+                          historyMonths.add(monthDate);
                           final start = DateTime(
                             monthDate.year,
                             monthDate.month,
@@ -905,10 +905,26 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           transferHistoryByAccount[a.id] = series;
                         }
                       }
-                      final transferHistoryLabels = [
-                        for (final d in transferHistoryMonths)
-                          d.month.toString().padLeft(2, '0'),
-                      ];
+                      final transferHistoryLabels = analyticsAxisMonths(
+                        transferHistoryMonths,
+                      );
+                      trendMonthLabels.addAll(analyticsAxisMonths(trendDates));
+                      historyMonthLabels.addAll(
+                        analyticsAxisMonths(historyMonths),
+                      );
+                      final mixMonthLabels = analyticsAxisMonths([
+                        for (final m in mixHistory) m.date,
+                      ]);
+                      for (var i = 0; i < mixHistory.length; i++) {
+                        final m = mixHistory[i];
+                        mixHistory[i] = FvMonth(
+                          date: m.date,
+                          label: mixMonthLabels[i],
+                          fixed: m.fixed,
+                          variable: m.variable,
+                          savings: m.savings,
+                        );
+                      }
                       final transferAccounts = [
                         for (final a in accounts)
                           if (transferHistoryByAccount.containsKey(a.id)) a,
@@ -928,44 +944,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           const SizedBox(height: 16),
                           Row(
                             children: [
-                              IconButton(
-                                tooltip: 'Previous month',
-                                onPressed: () {
-                                  final m = ref.read(analyticsMonthProvider);
-                                  ref
-                                      .read(analyticsMonthProvider.notifier)
-                                      .state = DateTime(
-                                    m.year,
-                                    m.month - 1,
-                                  );
-                                },
-                                icon: const Icon(Icons.chevron_left_rounded),
-                              ),
-                              Text(
-                                monthLabel,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Next month',
-                                onPressed: canForward
-                                    ? () {
-                                        final m = ref.read(
-                                          analyticsMonthProvider,
-                                        );
-                                        ref
-                                            .read(
-                                              analyticsMonthProvider.notifier,
-                                            )
-                                            .state = DateTime(
-                                          m.year,
-                                          m.month + 1,
-                                        );
-                                      }
-                                    : null,
-                                icon: const Icon(Icons.chevron_right_rounded),
+                              MonthPicker(
+                                month: analyticsMonth,
+                                canForward: canForward,
+                                onChanged: (m) => setFocusMonth(ref, m),
                               ),
                               const Spacer(),
                               Text(
@@ -981,8 +963,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               Tooltip(
                                 message: useProjectionDefault
                                     ? 'Manual Set on Categories wins. '
-                                          'Otherwise that month’s projected total is the target.'
-                                    : 'Only amounts Set on Categories are targets. '
+                                          'Otherwise that month’s projected total is the budget.'
+                                    : 'Only amounts Set on Categories are budgets. '
                                           'Projection does not fill gaps.',
                                 child: Icon(
                                   Icons.info_outline,
@@ -1007,7 +989,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                             Text(
                               switch (_tab) {
                                 AnalyticsTab.budget =>
-                                  'Targets and performance for this month',
+                                  'Budgets and performance for this month',
                                 AnalyticsTab.activity => 'What you actually spent and trends over time',
                                 AnalyticsTab.comparison =>
                                   'Plan vs reality side-by-side',
@@ -1039,8 +1021,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               mixVariable: mixVariable,
                               mixSavings: mixSavings,
                               mixHistory: mixHistory,
-                              trendMonthLabels: trendMonthLabels,
-                              topTrends: topTrends,
+                              historyMonthLabels: historyMonthLabels,
+                              historyMonthRange: analyticsMonthRange(
+                                historyMonths,
+                              ),
+                              categoryBudgetHistory: categoryBudgetHistory,
                               budgetTotalBarColor: settings.budgetTotalBarColor,
                               reviewMonths: reviewMonths,
                             ),
@@ -1059,12 +1044,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               netRows: netRows,
                               trendMonthLabels: trendMonthLabels,
                               topTrends: topTrends,
-                              historyMonthLabels: historyMonthLabels,
-                              categoryBudgetHistory: categoryBudgetHistory,
                               transferHistoryLabels: transferHistoryLabels,
+                              transferHistoryRange: analyticsMonthRange(
+                                transferHistoryMonths,
+                              ),
                               transferHistoryByAccount:
                                   transferHistoryByAccount,
                               transferAccounts: transferAccounts,
+                              transactions: transactions,
+                              categories: categories,
+                              settings: settings,
                             ),
                             AnalyticsTab.comparison => ComparisonTab(
                               isDark: isDark,

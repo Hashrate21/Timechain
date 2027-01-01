@@ -31,7 +31,7 @@ class DashboardProjectionSidePanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
-    final month = ref.watch(analyticsMonthProvider);
+    final month = ref.watch(focusMonthProvider);
     final ym = '${month.year}-${month.month.toString().padLeft(2, '0')}';
     final categoriesAsync = ref.watch(categoriesProvider);
     final transactionsAsync = ref.watch(actualTransactionsProvider);
@@ -412,11 +412,11 @@ class DashboardProjectionSidePanel extends ConsumerWidget {
   }
 
   void _shiftMonth(WidgetRef ref, int delta) {
-    final m = ref.read(analyticsMonthProvider);
+    final m = ref.read(focusMonthProvider);
     final next = DateTime(m.year, m.month + delta);
     final cap = DateTime(DateTime.now().year, DateTime.now().month + 1);
     if (next.isAfter(cap)) return;
-    ref.read(analyticsMonthProvider.notifier).state = next;
+    setFocusMonth(ref, next);
   }
 }
 

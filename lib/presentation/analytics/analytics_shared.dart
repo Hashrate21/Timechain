@@ -114,6 +114,7 @@ class CombinedRow {
 }
 
 class FvMonth {
+  final DateTime date;
   final String label;
   final double fixed;
   final double variable;
@@ -121,6 +122,7 @@ class FvMonth {
   double get total => fixed + variable + savings;
 
   const FvMonth({
+    required this.date,
     required this.label,
     required this.fixed,
     required this.variable,
@@ -235,6 +237,46 @@ List<NetTransferRow> buildNetTransfers({
 
   rows.sort((a, b) => b.net.abs().compareTo(a.net.abs()));
   return rows;
+}
+
+const _analyticsMonthShortNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String analyticsMonthShort(int month) => _analyticsMonthShortNames[month - 1];
+
+String analyticsYearMonth(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+String analyticsMonthRange(List<DateTime> months) => months.isEmpty
+    ? ''
+    : '${analyticsYearMonth(months.first)} – ${analyticsYearMonth(months.last)}';
+
+List<String> analyticsAxisMonths(List<DateTime> months) {
+  if (months.isEmpty) return [];
+  final crossesYear = months.first.year != months.last.year;
+  return [
+    for (final d in months)
+      crossesYear && d.month == 1
+          ? "Jan '${(d.year % 100).toString().padLeft(2, '0')}"
+          : analyticsMonthShort(d.month),
+  ];
+}
+
+DateTime analyticsParseMonth(String ym) {
+  final parts = ym.split('-');
+  return DateTime(int.parse(parts[0]), int.parse(parts[1]));
 }
 
 // ─── shared chrome ───────────────────────────────────────────────────
@@ -1109,8 +1151,9 @@ class ProjectedActualChart extends StatelessWidget {
                 if (i < 0 || i >= months.length) {
                   return const SizedBox.shrink();
                 }
-                final parts = months[i].label.split('-');
-                final mm = parts.length > 1 ? parts[1] : months[i].label;
+                final mm = analyticsAxisMonths([
+                  for (final m in months) analyticsParseMonth(m.label),
+                ])[i];
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
@@ -1164,6 +1207,7 @@ class ProjectedActualChart extends StatelessWidget {
 }
 
 class FvThisMonthPanel extends StatelessWidget {
+  final String monthLabel;
   final double fixed;
   final double variable;
   final double savings;
@@ -1172,6 +1216,7 @@ class FvThisMonthPanel extends StatelessWidget {
 
   const FvThisMonthPanel({
     super.key,
+    required this.monthLabel,
     required this.fixed,
     required this.variable,
     this.savings = 0,
@@ -1191,7 +1236,7 @@ class FvThisMonthPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'This month',
+          monthLabel,
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -1285,7 +1330,7 @@ class FvHistoryChart extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Last 6 months',
+          analyticsMonthRange([for (final m in months) m.date]),
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -1583,4 +1628,276 @@ class BudgetReviewMonth {
   });
 
   double get delta => budget - spent; // + under, − over
+}
+
+// ─── Category budget history (Budget tab) ─────────────────────────────
+
+class CategoryBudgetHistoryCard extends StatelessWidget {
+  final List<String> monthLabels;
+  final String monthRange;
+  final List<CategoryBudgetHistory> categories;
+  final Set<String> selectedIds;
+  final String Function(double) money0;
+  final ValueChanged<String> onToggle;
+
+  const CategoryBudgetHistoryCard({
+    super.key,
+    required this.monthLabels,
+    required this.monthRange,
+    required this.categories,
+    required this.selectedIds,
+    required this.money0,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final selected = [
+      for (final c in categories)
+        if (selectedIds.contains(c.id)) c,
+    ];
+
+    return AnalyticsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Category Budget History',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+              const Spacer(),
+              Text(
+                monthRange,
+                style: TextStyle(fontSize: 14, color: colors.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Spent against budget for each category, month by month',
+            style: TextStyle(fontSize: 14, color: colors.textSecondary),
+          ),
+          const SizedBox(height: 20),
+          if (categories.isEmpty)
+            Text(
+              'Not enough data yet',
+              style: TextStyle(color: colors.textSecondary),
+            )
+          else ...[
+            Text(
+              'Tap a category to add or remove it from the comparison',
+              style: TextStyle(fontSize: 11, color: colors.textSecondary),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                for (final c in categories)
+                  InkWell(
+                    onTap: () => onToggle(c.id),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Opacity(
+                      opacity: selectedIds.contains(c.id) ? 1 : 0.35,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: c.color,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(c.name, style: const TextStyle(fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            LayoutBuilder(
+              builder: (context, box) {
+                const gap = 16.0;
+                const minBlock = 440.0;
+                final perRow = box.maxWidth >= minBlock * 2 + gap ? 2 : 1;
+                final blockWidth = perRow == 2
+                    ? (box.maxWidth - gap) / 2
+                    : box.maxWidth;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final c in selected)
+                      SizedBox(
+                        width: blockWidth,
+                        child: CategoryBudgetHistoryBlock(
+                          category: c,
+                          monthLabels: monthLabels,
+                          money0: money0,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class CategoryBudgetHistoryBlock extends StatelessWidget {
+  final CategoryBudgetHistory category;
+  final List<String> monthLabels;
+  final String Function(double) money0;
+
+  const CategoryBudgetHistoryBlock({
+    super.key,
+    required this.category,
+    required this.monthLabels,
+    required this.money0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    const labelWidth = 84.0;
+
+    Widget cell(
+      String text, {
+      Color? color,
+      FontWeight weight = FontWeight.w500,
+      double size = 13,
+    }) {
+      return Expanded(
+        child: Text(
+          text,
+          textAlign: TextAlign.right,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: size,
+            fontWeight: weight,
+            color: color ?? colors.textPrimary,
+          ),
+        ),
+      );
+    }
+
+    Widget rowLabel(String text) => SizedBox(
+      width: labelWidth,
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 13, color: colors.textSecondary),
+      ),
+    );
+
+    final n = monthLabels.length;
+    double spentAt(int i) => i < category.spent.length ? category.spent[i] : 0;
+    double? budgetAt(int i) =>
+        i < category.budget.length ? category.budget[i] : null;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: category.color,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  category.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const SizedBox(width: labelWidth),
+              for (final label in monthLabels)
+                cell(
+                  label,
+                  color: colors.textSecondary,
+                  weight: FontWeight.w600,
+                  size: 12,
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              rowLabel('Spent'),
+              for (var i = 0; i < n; i++)
+                cell(
+                  spentAt(i).abs() < 0.005 ? '—' : money0(spentAt(i)),
+                  color: spentAt(i).abs() < 0.005 ? colors.textSecondary : null,
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              rowLabel('Budget'),
+              for (var i = 0; i < n; i++)
+                cell(
+                  budgetAt(i) == null || budgetAt(i)!.abs() < 0.005
+                      ? '—'
+                      : money0(budgetAt(i)!),
+                  color: budgetAt(i) == null || budgetAt(i)!.abs() < 0.005
+                      ? colors.textSecondary
+                      : null,
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              rowLabel('Over/Under'),
+              for (var i = 0; i < n; i++)
+                () {
+                  // No budget counts as 0, so spending with no budget shows as over.
+                  final b = budgetAt(i) ?? 0;
+                  final raw = b - spentAt(i);
+                  final d = raw.abs() < 0.005 ? 0.0 : raw;
+                  final color = d == 0
+                      ? colors.textPrimary
+                      : (d > 0 ? colors.successColor : colors.dangerColor);
+                  final text = d == 0
+                      ? '—'
+                      : '${d > 0 ? '+' : '−'}${money0(d.abs())}';
+                  return cell(text, color: color, weight: FontWeight.w700);
+                }(),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

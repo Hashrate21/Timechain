@@ -6,6 +6,7 @@ import '../../core/utils/category_color.dart';
 import '../../data/repositories/category_budget_repository.dart';
 import '../../domain/entities/category.dart';
 import '../providers/app_providers.dart';
+import '../session_view_state.dart';
 import '../../core/utils/category_color_options.dart';
 
 class AddCategoryDialog extends ConsumerStatefulWidget {
@@ -60,7 +61,7 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
   @override
   void initState() {
     super.initState();
-    final initial = widget.initialMonth ?? DateTime.now();
+    final initial = widget.initialMonth ?? SessionViewState.focusMonth;
     _budgetMonth = DateTime(initial.year, initial.month);
 
     if (isEditing) {

@@ -10,6 +10,7 @@ import '../../domain/entities/category.dart';
 import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
 import '../widgets/add_category_dialog.dart';
+import '../widgets/month_picker.dart';
 import '../session_view_state.dart';
 import '../../core/utils/category_color.dart';
 
@@ -34,7 +35,7 @@ class CategoriesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
-    final month = ref.watch(analyticsMonthProvider);
+    final month = ref.watch(focusMonthProvider);
     final ym = '${month.year}-${month.month.toString().padLeft(2, '0')}';
     final categoriesAsync = ref.watch(categoriesProvider);
     final transactionsAsync = ref.watch(actualTransactionsProvider);
@@ -55,34 +56,10 @@ class CategoriesScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(32, 8, 32, 16),
           child: Row(
             children: [
-              IconButton(
-                tooltip: 'Previous month',
-                onPressed: () {
-                  final m = ref.read(analyticsMonthProvider);
-                  ref.read(analyticsMonthProvider.notifier).state = DateTime(
-                    m.year,
-                    m.month - 1,
-                  );
-                },
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              Text(
-                monthLabel,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Next month',
-                onPressed: canForward
-                    ? () {
-                        final m = ref.read(analyticsMonthProvider);
-                        ref.read(analyticsMonthProvider.notifier).state =
-                            DateTime(m.year, m.month + 1);
-                      }
-                    : null,
-                icon: const Icon(Icons.chevron_right_rounded),
+              MonthPicker(
+                month: month,
+                canForward: canForward,
+                onChanged: (m) => setFocusMonth(ref, m),
               ),
               PopupMenuButton<String>(
                 tooltip: 'Reset Category budgets',

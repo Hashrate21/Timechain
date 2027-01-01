@@ -43,6 +43,7 @@ class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
   late final TextEditingController _searchController = TextEditingController(
     text: SessionViewState.planSearch,
   );
+  final FocusNode _searchFocusNode = FocusNode();
   String? _selectedCategoryId = SessionViewState.planCategoryId;
   CostNature? _selectedCostNature = SessionViewState.planCostNature == null
       ? null
@@ -53,11 +54,20 @@ class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(searchFocusRequestProvider, (_, _) {
+      _searchFocusNode.requestFocus();
+      _searchController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _searchController.text.length,
+      );
+    });
+
     // Remember the current filters for as long as the app is open.
     SessionViewState.planCategoryId = _selectedCategoryId;
     SessionViewState.planCostNature = _selectedCostNature?.index;
@@ -108,6 +118,7 @@ class _ProjectedListScreenState extends ConsumerState<ProjectedListScreen> {
                   ),
                   child: TextField(
                     controller: _searchController,
+                    focusNode: _searchFocusNode,
                     onChanged: (value) {
                       SessionViewState.planSearch = value;
                       setState(() => _query = value.trim().toLowerCase());

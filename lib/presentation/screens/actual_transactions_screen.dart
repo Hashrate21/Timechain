@@ -10,6 +10,7 @@ import '../../domain/entities/projected_transaction.dart';
 import '../providers/app_providers.dart';
 import '../session_view_state.dart';
 import '../widgets/add_actual_transaction_dialog.dart';
+import '../widgets/month_picker.dart';
 import '../../core/utils/account_icons.dart';
 
 class ActualTransactionsScreen extends ConsumerStatefulWidget {
@@ -26,31 +27,39 @@ class _ActualTransactionsScreenState
   late final TextEditingController _searchController = TextEditingController(
     text: SessionViewState.transactionsSearch,
   );
+  final FocusNode _searchFocusNode = FocusNode();
   String? _selectedAccountId = SessionViewState.transactionsAccountId;
   TransactionType? _typeFilter = SessionViewState.transactionsTypeFilter == null
       ? null
       : TransactionType.values[SessionViewState.transactionsTypeFilter!];
   bool _savingsFilter = SessionViewState.transactionsSavingsFilter;
   bool _byMonth = SessionViewState.transactionsByMonth;
-  DateTime _month = SessionViewState.transactionsMonth ??
-      DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(searchFocusRequestProvider, (_, _) {
+      _searchFocusNode.requestFocus();
+      _searchController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _searchController.text.length,
+      );
+    });
+
     // Remember the current filters for as long as the app is open.
     SessionViewState.transactionsAccountId = _selectedAccountId;
     SessionViewState.transactionsTypeFilter = _typeFilter?.index;
     SessionViewState.transactionsSavingsFilter = _savingsFilter;
     SessionViewState.transactionsByMonth = _byMonth;
-    SessionViewState.transactionsMonth = _month;
 
     final colors = AppColors.of(context);
+    final month = ref.watch(focusMonthProvider);
     final transactionsAsync = ref.watch(actualTransactionsProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
     final accountsAsync = ref.watch(accountsProvider);
@@ -72,6 +81,18 @@ class _ActualTransactionsScreenState
 
     return Column(
       children: [
+        if (_byMonth)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(32, 8, 32, 4),
+            child: Row(
+              children: [
+                MonthPicker(
+                  month: month,
+                  onChanged: (m) => setFocusMonth(ref, m),
+                ),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 8, 32, 12),
           child: Row(
@@ -86,6 +107,7 @@ class _ActualTransactionsScreenState
                   ),
                   child: TextField(
                     controller: _searchController,
+                    focusNode: _searchFocusNode,
                     onChanged: (value) {
                       SessionViewState.transactionsSearch = value;
                       setState(() => _query = value.trim().toLowerCase());
@@ -259,12 +281,7 @@ class _ActualTransactionsScreenState
             error: (_, _) => const SizedBox.shrink(),
           ),
         ),
-        if (_byMonth) ...[
-          _MonthPickerBar(
-            month: _month,
-            onChanged: (m) => setState(() => _month = m),
-          ),
-        ] else
+        if (!_byMonth)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Container(
@@ -371,8 +388,8 @@ class _ActualTransactionsScreenState
               if (_byMonth) {
                 final monthHasAny = rows.any(
                   (r) =>
-                      r.date.year == _month.year &&
-                      r.date.month == _month.month,
+                      r.date.year == month.year &&
+                      r.date.month == month.month,
                 );
                 return _buildMonthView(
                   filtered: filtered,
@@ -548,11 +565,12 @@ class _ActualTransactionsScreenState
     required void Function(String?) setCategoryFilter,
   }) {
     final colors = AppColors.of(context);
-    final monthLabel = '${_monthNames[_month.month - 1]} ${_month.year}';
+    final month = ref.watch(focusMonthProvider);
+    final monthLabel = '${_monthNames[month.month - 1]} ${month.year}';
 
     final inMonth = filtered
         .where(
-          (r) => r.date.year == _month.year && r.date.month == _month.month,
+          (r) => r.date.year == month.year && r.date.month == month.month,
         )
         .toList();
 
@@ -1087,43 +1105,6 @@ class _ViewModeToggle extends StatelessWidget {
         children: [
           option('All', false, 'All transactions'),
           option('By month', true, 'One month at a time, compact'),
-        ],
-      ),
-    );
-  }
-}
-
-/// Prev / next month arrows with a "December 2026" label.
-class _MonthPickerBar extends StatelessWidget {
-  final DateTime month;
-  final ValueChanged<DateTime> onChanged;
-
-  const _MonthPickerBar({required this.month, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 0, 32, 8),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Previous month',
-            onPressed: () => onChanged(DateTime(month.year, month.month - 1)),
-            icon: const Icon(Icons.chevron_left_rounded),
-          ),
-          SizedBox(
-            width: 150,
-            child: Text(
-              '${_monthNames[month.month - 1]} ${month.year}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Next month',
-            onPressed: () => onChanged(DateTime(month.year, month.month + 1)),
-            icon: const Icon(Icons.chevron_right_rounded),
-          ),
         ],
       ),
     );
